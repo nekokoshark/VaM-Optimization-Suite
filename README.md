@@ -1,0 +1,41 @@
+# VaM Optimization Suite — 1.22.0.13
+
+Virt-A-Mate Windows x64 优化套件。**仅目标 VaM 1.22.0.13**，实际游戏文件哈希决定兼容性，不根据安装文件夹名。两套相互独立的安装器可以单独使用；需要叠加时建议先安装优化包，再安装渲染包；卸载顺序相反。当前为兼容性预览，真实头显运行、画质及性能收益待跨主机实测。
+
+## 下载安装
+
+前往 [Releases](https://github.com/nekokoshark/VaM-Optimization-Suite/releases) 下载 **VaM-Optimization-Suite-v0.1.0-preview.zip**，解压并退出 VaM。不要把 ZIP 里的脚本直接放到旧游戏再覆盖全部文件。
+
+### A. 四项优化整合（可独立使用）
+
+进入 `optimization/`：运行对应 `Install-VDXR.bat`、`Install-PSP-SteamVR.bat` 或 `Install-PICOXR.bat`，指定 VaM 1.22.0.13 路径。官方依赖自动下载，锁定版本及 SHA-256，安装/回退有事务记录。
+
+- [VaM-Load-Acceleration](https://github.com/nekokoshark/VaM-Load-Acceleration)、[VaM-Memory](https://github.com/nekokoshark/VaM-Memory)、[Quest3TriggerUI](https://github.com/nekokoshark/Quest3TriggerUI) 存在包含关系。选用与 Performance 匹配的稳定整合发行包，不把三个独立 DLL/安装器叠加；Quest3TriggerUI 的独立发行仅白名单提取缺少的公开拼音词典数据，不再安装其 DLL。
+- [VaM.Performance](https://github.com/nekokoshark/VaM.Performance) 独立增加 3 个非重叠文件，16 个共用目标文件哈希一致，跳过共用文件；暂不混装与之引导版本冲突的 Load Acceleration r8 预发布。
+- SteamVR 和 PICO XR 输入桥由目标本机的游戏引用编译，不分发游戏 DLL。优化核心与渲染环境区分，三种路由分别配置；启动时校验本机对应 runtime，不改变全局设置。
+
+详见 [优化安装、版本锁与恢复说明](optimization/README.md)。
+
+### B. VRS + OFXR 渲染（可独立使用）
+
+进入 `render/` 双击 `Install-Render.bat`，自动获取精确的 VRS、OFXR 和 Valve loader，必要时从 OpenComposite 官方地址下载并在批准后替换、保留备份。在游戏根目录生成六个启动文件：
+
+| Runtime | VRS 不带 FG | VRS + OFXR |
+|---|---|---|
+| VDXR | VaM Suite (VDXR - VRS).bat | VaM Suite (VDXR - VRS + OFXR).bat |
+| PSP SteamVR OpenXR | VaM Suite (PSP-SteamVR - VRS).bat | VaM Suite (PSP-SteamVR - VRS + OFXR).bat |
+| PICO XR | VaM Suite (PICOXR - VRS).bat | VaM Suite (PICOXR - VRS + OFXR).bat |
+
+检测 PICO 双眼数据和本机校准：现场 SteamVR 路线可尝试自动启用已有 tracker，无实时眼追、无校准或 tracker 失败则固定 VRS。VDXR/PICO XR 直接 OpenXR 的动态眼追适配尚未验证，本版本安全选择固定 VRS，而不是强行启动 SteamVR。**OFXR 新开关 NVAPI VRS 同步 ON** 源码构建并通过目标回归测试；不是 Native68 原生补帧，也不宣称新组合已在三个头显环境实测。独立安装时没有 BepInEx 仍可安装渲染，输入桥可先装优化模块。GPU 必须具备对应 NVAPI/OFXR 能力。
+
+详见 [渲染安装与实测要求](render/README.md)。
+
+## 已做 / 待做
+- [x] 锁定官方依赖、哈希、重叠优化文件去重、实际隔离安装与回退。
+- [x] 两套输入桥源码编译、公开词典数据白名单提取/事务检查。
+- [x] OFXR VRS 同步版源码编译及 5 项回归，三条运行时路径静态验证。
+- [x] 渲染隔离安装/6 个启动检查/回退；无数据固定 VRS 后备安装检查和回退；合成眼追状态测试。
+- [ ] 三种新组合真实 VaM 头显运行和控制验证（含 VDXR/PICOXR 直连动态注视点桥的进一步适配）；帧率、画质与不同 GPU 兼容性。
+- [ ] 验证较新的引导版本/发行组件能与 Performance 共同使用之前，不切换稳定组合。
+
+不含 VaM 本体、私有用户配置、场景内容、个人眼动校准、日志或第三方闭源驱动。源代码与可官方下载依赖均区分来源；用户授权的自定义 EyeVRS 构建与合法 OFXR 构建/对应源码作为 Release 资产，保留许可。请按上游项目许可证使用。

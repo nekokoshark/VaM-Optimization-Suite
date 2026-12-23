@@ -1,0 +1,12 @@
+*.dll
+*.exe
+*.zip
+*.log
+*.bak
+fit.bin
+transaction.json
+private/
+cache/
+build/
+release-assets/
+fixture*/

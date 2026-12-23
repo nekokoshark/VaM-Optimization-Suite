@@ -1,0 +1,7 @@
+
+packages/
+*.zip
+*.download-*
+stage-*/
+fixture*/
+*.log

@@ -1,0 +1,8 @@
+# Third-party notices / dependencies
+
+- User explicitly authorized public distribution of the custom EyeVRS dxgi.dll and tracker.exe. The binary-only reference release contains the upstream VRPerfKit license and commonly used dependency notices; matching custom C++ sources were not recovered. No claims of upstream official release or general runtime support.
+- [VRPerfKit RSF](https://github.com/RavenSystem/VRPerfKit_RSF), [VaM-oriented fork](https://github.com/biorabbit/VRPerfKit_RSF), upstream [vrperfkit](https://github.com/fholger/vrperfkit) are MIT-derived projects; downloaded upstream license texts are retained in custom release archive. Upstream release is fetched separately and pinned.
+- [Valve OpenVR SDK v1.16.8](https://github.com/ValveSoftware/openvr/tree/v1.16.8), downloaded directly with exact SHA-256; not rehosted.
+- [OpenComposite OpenXR branch](https://gitlab.com/mcoffin/OpenComposite/-/blob/openxr/README.md), official x64 download retrieved and hash pinned; no redistribution of game/driver/runtime DLLs.
+- [VaM-OFXR source release](https://github.com/nekokoshark/VaM-OFXR/releases/tag/v0.68.1-test.1), derived from [OFXR Bridge](https://github.com/tig3rmast3r/OFXR-Bridge); original license and THIRD_PARTY/license directories accompany rebuilt VRS-serialization binary, plus exact corresponding source archive and build recipe. Build is a compatibility preview, not upstream official executable.
+- SteamVaM and PicoVaM input bridge C# sources from user-authored project are built against recipient's own installed game and BepInEx; no game DLL bundled. No new third-party license granted by this integration.
