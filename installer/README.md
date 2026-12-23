@@ -1,6 +1,14 @@
-# 图形安装器（VaM 1.22.0.13）
+﻿# 图形安装器（VaM 1.22.0.13）
 
-下载 [VaM-Optimization-Suite-Installer-v0.2.0-preview.exe](https://github.com/nekokoshark/VaM-Optimization-Suite/releases/download/v0.2.0-preview/VaM-Optimization-Suite-Installer-v0.2.0-preview.exe)（约 61 MB），校验 Release 提供的 SHA-256。Windows x64、.NET Framework 4.5+。这是未做代码签名的预览版，可从仓库中的 `Installer.cs` 与 `Build-Installer.py` 自行构建。不要关闭系统安全保护。
+下载 [VaM-Optimization-Suite-Installer-v0.2.1-preview.exe](https://github.com/nekokoshark/VaM-Optimization-Suite/releases/download/v0.2.1-preview/VaM-Optimization-Suite-Installer-v0.2.1-preview.exe)（约 61 MB），校验 Release 提供的 SHA-256。Windows x64、.NET Framework 4.5+。这是未做代码签名的预览版，可从仓库中的 `Installer.cs` 与 `Build-Installer.py` 自行构建。不要关闭系统安全保护。
+
+## 新界面
+
+白底粉色系控制台、顶部运行环境切换、左侧游戏目录/优化/渲染/功能说明/日志导航，卡片式模块选择及底部操作栏。功能说明内置 Quest3TriggerUI 手柄、键盘、拼音、预设浏览、收藏、拍照等详细介绍，不需联网。
+
+![Installer](screenshots/setup.png)
+
+![Feature guide](screenshots/features.png)
 
 ## 使用
 1. 退出 VaM，打开 EXE，浏览选择包含 VaM.exe 和 VaM_Data 的 **1.22.0.13** 游戏根目录。

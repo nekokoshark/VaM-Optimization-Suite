@@ -4,7 +4,7 @@ Virt-A-Mate Windows x64 优化套件。**仅目标 VaM 1.22.0.13**，实际游�
 
 ## 图形安装器（推荐）
 
-[直接下载 Windows EXE 安装器 v0.2.0-preview](https://github.com/nekokoshark/VaM-Optimization-Suite/releases/download/v0.2.0-preview/VaM-Optimization-Suite-Installer-v0.2.0-preview.exe)（约 61 MB）。可自行选择游戏根目录、VDXR／PSP SteamVR OpenXR／PICO XR／原生 SteamVR OpenVR，以及基础整合、Performance、VRS、OFXR、BC7；自动处理依赖下载、校验和缓存。安装后在游戏根目录生成对应 BAT。详见 [安装器说明](installer/README.md)。
+[直接下载 Windows EXE 安装器 v0.2.1-preview](https://github.com/nekokoshark/VaM-Optimization-Suite/releases/download/v0.2.1-preview/VaM-Optimization-Suite-Installer-v0.2.1-preview.exe)（约 61 MB）。可自行选择游戏根目录、VDXR／PSP SteamVR OpenXR／PICO XR／原生 SteamVR OpenVR，以及基础整合、Performance、VRS、OFXR、BC7；自动处理依赖下载、校验和缓存。安装后在游戏根目录生成对应 BAT。详见 [安装器说明](installer/README.md)。
 
 ## 批处理方案（高级用户）
 
