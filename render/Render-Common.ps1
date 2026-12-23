@@ -22,6 +22,12 @@ function Get-RuntimeInfo([string]$Profile){
  $paths=Join-Path $env:LOCALAPPDATA 'openvr\openvrpaths.vrpath'
  switch($Profile){
   'VDXR' {$manifest=Join-Path $env:ProgramFiles 'Virtual Desktop Streamer\OpenXR\virtualdesktop-openxr.json';$name='^VirtualDesktopXR';$dll='virtualdesktop-openxr.dll'}
+  'SteamVR-OpenVR' {
+   if(!(Test-Path -LiteralPath $paths)){throw 'SteamVR runtime path file missing'}
+   $vrRoot=(Get-Content -LiteralPath $paths -Raw|ConvertFrom-Json).runtime[0]
+   $lib=(Resolve-Path -LiteralPath (Join-Path $vrRoot 'bin\vrclient_x64.dll')).Path
+   return [pscustomobject]@{Profile=$Profile;Manifest='';Library=$lib;Active=$true;RuntimeRoot=$vrRoot}
+  }
   'PSP-SteamVR' {
    if(!(Test-Path -LiteralPath $paths)){throw 'SteamVR runtime path file missing'}
    $r=(Get-Content -LiteralPath $paths -Raw|ConvertFrom-Json).runtime[0];$manifest=Join-Path $r 'steamxr_win64.json';$name='^SteamVR$';$dll='vrclient_x64.dll'
@@ -56,7 +62,7 @@ function Test-PicoGaze([string[]]$Paths=(Get-PicoGazeFiles),[datetime]$Now=[date
 function Get-EyeMode([string]$Profile,[bool]$HasGaze,[bool]$TrackerReady,[bool]$Calibrated,[bool]$SteamRunning,[bool]$CustomVrs){
  if(!$CustomVrs){return 'FIXED: upstream VRS only'}
  if(!$HasGaze){return 'FIXED: no recent PICO gaze pair'}
- if($Profile -ne 'PSP-SteamVR'){return 'FIXED: OpenVR tracker not verified on direct OpenXR runtimes'}
+ if($Profile -notin 'PSP-SteamVR','SteamVR-OpenVR'){return 'FIXED: OpenVR tracker not verified on direct OpenXR runtimes'}
  if(!$SteamRunning){return 'FIXED: SteamVR not running'}
  if(!$TrackerReady){return 'FIXED: tracker component unavailable'}
  if(!$Calibrated){return 'CALIBRATION_REQUIRED'}
@@ -87,4 +93,38 @@ function Assert-VaM13([string]$Root,[object]$Manifest){
  $unity=Join-Path $Root 'UnityPlayer.dll';$assembly=Join-Path $Root 'VaM_Data\Managed\Assembly-CSharp.dll'
  if(!(Test-ExactFile $unity $Manifest.game.unityPlayer)){throw 'UnityPlayer does not match the supported VaM 1.22.0.13 reference'}
  if(!(Test-Path -LiteralPath $assembly -PathType Leaf) -or $Manifest.game.assemblyAccepted -notcontains (Get-FileDigest $assembly)){throw 'Assembly-CSharp.dll is not one of the supported VaM 1.22.0.13 clean/optimized hashes'}
+}
+
+function Test-ValveLoader([string]$Path){
+ if(Test-ExactFile $Path '31F3FE4852266A8B01911505FF088259CEA7560AFEF361B6996CECADEFBA176A'){return $true}
+ if(!(Test-Path -LiteralPath $Path -PathType Leaf)){return $false}
+ $sig=Get-AuthenticodeSignature -LiteralPath $Path
+ return ($sig.Status -eq 'Valid' -and $sig.SignerCertificate -and $sig.SignerCertificate.Subject -match '(?:^|,\s*)CN=Valve')
+}
+function Get-NativeGame([string]$Root,[object]$Runtime,[switch]$Prepare){
+ $exe=Join-Path $Root 'VaM.exe';$source=Join-Path $Root 'VaM_Data';$api=Join-Path $source 'Plugins\openvr_api.dll'
+ if(Test-ValveLoader $api){return [pscustomobject]@{Exe=$exe;Api=$api;Ready=$true}}
+ $data=Join-Path $Root 'VaMSteamVR_Data';$native=Join-Path $Root 'VaMSteamVR.exe';$nativeApi=Join-Path $data 'Plugins\openvr_api.dll'
+ if(!(Test-Path -LiteralPath $data) -and !(Test-Path -LiteralPath $native)){
+  if(!$Prepare){return [pscustomobject]@{Exe=$native;Api=$nativeApi;Ready=$false}}
+  if(Test-TargetRunning $Root){throw 'Close VaM before native-copy preparation'}
+  $loader=Join-Path $Runtime.RuntimeRoot 'bin\win64\openvr_api.dll'
+  if(!(Test-ValveLoader $loader)){throw 'Official signed SteamVR loader required'}
+  $stage=Join-Path $Root ('VaMSteamVR.stage-'+[guid]::NewGuid().ToString('N'))
+  New-Item -ItemType Directory -Path $stage|Out-Null
+  foreach($item in Get-ChildItem -LiteralPath $source -Force){
+   if($item.Name -eq 'StreamingAssets'){New-Item -ItemType Junction -Path (Join-Path $stage 'StreamingAssets') -Target $item.FullName|Out-Null}
+   elseif($item.Name -eq 'PluginCache'){New-Item -ItemType Directory -Path (Join-Path $stage 'PluginCache')|Out-Null}
+   elseif($item.Name -eq 'Plugins'){$dest=Join-Path $stage 'Plugins';New-Item -ItemType Directory -Path $dest|Out-Null;Get-ChildItem -LiteralPath $item.FullName -Force|Where-Object {$_.Name -notlike 'openvr_api*.dll'}|Copy-Item -Destination $dest -Recurse;Copy-Item -LiteralPath $loader -Destination (Join-Path $dest 'openvr_api.dll')}
+   else{Copy-Item -LiteralPath $item.FullName -Destination $stage -Recurse}
+  }
+  foreach($n in 'Assembly-CSharp.dll','SteamVR.dll','SteamVR_Actions.dll'){if((Get-FileDigest (Join-Path $source "Managed\$n")) -ne (Get-FileDigest (Join-Path $stage "Managed\$n"))){throw 'Native game copy verification failed'}}
+  Move-Item -LiteralPath $stage -Destination $data
+  Copy-Item -LiteralPath $exe -Destination $native
+ }
+ if(!(Test-Path -LiteralPath $native -PathType Leaf) -or !(Test-ValveLoader $nativeApi) -or (Get-FileDigest $native) -ne (Get-FileDigest $exe)){throw 'Native SteamVR copy incomplete or outdated'}
+ foreach($n in 'Assembly-CSharp.dll','SteamVR.dll','SteamVR_Actions.dll'){if((Get-FileDigest (Join-Path $source "Managed\$n")) -ne (Get-FileDigest (Join-Path $data "Managed\$n"))){throw "Native SteamVR copy outdated: $n"}}
+ $link=Get-Item -LiteralPath (Join-Path $data 'StreamingAssets') -Force
+ if($link.LinkType -ne 'Junction' -or [IO.Path]::GetFullPath(@($link.Target)[0]) -ne [IO.Path]::GetFullPath((Join-Path $source 'StreamingAssets'))){throw 'Native game data junction does not point to this VaM root'}
+ return [pscustomobject]@{Exe=$native;Api=$nativeApi;Ready=$true}
 }

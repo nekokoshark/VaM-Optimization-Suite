@@ -5,7 +5,8 @@
  [string]$PackageDir=(Join-Path $PSScriptRoot 'packages'),
  [switch]$Offline,
  [switch]$BC7,
- [switch]$AllowExternalCache
+ [switch]$AllowExternalCache,
+ [switch]$SkipPerformance
 )
 $ErrorActionPreference='Stop'
 Set-StrictMode -Version 2
@@ -235,7 +236,7 @@ foreach($p in $am.payload.PSObject.Properties){
  if($sha -and $sha -ne $p.Value){throw "Existing differing component: $($p.Name), choose a clean target or restore its existing version first."}
 }
 foreach($p in $pm.files){
- if($common.ContainsKey($p.path) -or $p.preserveExisting){continue}
+ if($SkipPerformance -or $common.ContainsKey($p.path) -or $p.preserveExisting){continue}
  $sha=Sha (Child $root $p.path)
  if($sha -and $sha -ne $p.sha256){throw "Existing differing component: $($p.path)"}
 }
@@ -247,7 +248,7 @@ if(Test-Path -LiteralPath $stateFile){
  $old=Get-Content -LiteralPath $stateFile -Raw|ConvertFrom-Json
  if($old.status -ne 'restored'){throw 'A suite transaction is already installed or incomplete; restore first.'}
 }
-$state=[pscustomobject]@{gameRoot=$root;profile=$Profile;status='installing';accBackup=$null;perfBackup=$null;adapters=@();started=(Get-Date -Format o)}
+$state=[pscustomobject]@{gameRoot=$root;profile=$Profile;performance=(-not $SkipPerformance);status='installing';accBackup=$null;perfBackup=$null;adapters=@();started=(Get-Date -Format o)}
 $ab=@(Get-StateFolders 'VaMAcceleration');$pb=@(Get-StateFolders 'VaMPerformance')
 Save-Suite $state
 try{
@@ -255,10 +256,12 @@ try{
  $state.accBackup=New-StateFolder $ab 'VaMAcceleration';Save-Suite $state
  if(-not $state.accBackup -or (Status $state.accBackup) -ne 'complete'){throw 'Missing complete Acc transaction'}
  foreach($p in $pm.files){if($common.ContainsKey($p.path) -and (Sha (Child $root $p.path)) -ne $p.sha256){throw "Shared file differs after Acc: $($p.path)"}}
- Invoke-Perf 'Install' ''
- $state.perfBackup=New-StateFolder $pb 'VaMPerformance';Save-Suite $state
- if($state.perfBackup -and (Status $state.perfBackup) -ne 'installed'){throw 'Performance transaction incomplete'}
- foreach($p in $lock.coreTarget.PSObject.Properties){if((Sha (Child $root $p.Name)) -ne $p.Value){throw "Post-install core mismatch: $($p.Name)"}}
+ if(!$SkipPerformance){
+  Invoke-Perf 'Install' ''
+  $state.perfBackup=New-StateFolder $pb 'VaMPerformance';Save-Suite $state
+  if($state.perfBackup -and (Status $state.perfBackup) -ne 'installed'){throw 'Performance transaction incomplete'}
+ }
+ foreach($p in $lock.coreTarget.PSObject.Properties){if($SkipPerformance -and !$common.ContainsKey($p.Name)){continue};if((Sha (Child $root $p.Name)) -ne $p.Value){throw "Post-install core mismatch: $($p.Name)"}}
  foreach($p in $am.payload.PSObject.Properties){if((Sha (Child $root $p.Name)) -ne $p.Value){throw "Post-install Acc payload mismatch: $($p.Name)"}}
  Install-QuestData $state
  Install-Adapters $state
@@ -269,7 +272,7 @@ try{
  $why=$_.Exception.Message
  try{
   if(-not $state.accBackup){$state.accBackup=New-StateFolder $ab 'VaMAcceleration'}
-  if(-not $state.perfBackup){$state.perfBackup=New-StateFolder $pb 'VaMPerformance'}
+  if(!$SkipPerformance -and -not $state.perfBackup){$state.perfBackup=New-StateFolder $pb 'VaMPerformance'}
   Save-Suite $state
   Restore-Adapters $state
   Restore-Perf $state

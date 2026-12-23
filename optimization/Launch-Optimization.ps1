@@ -48,7 +48,11 @@ function Copy-SteamData([string]$Loader){
 }
 # Verify core and exact acceleration payload; config files deliberately excluded because users can tune them.
 if((Hash (Join-Path $root 'UnityPlayer.dll')) -ne $lock.unityPlayerSha256){throw 'Unsupported game build'}
+$installedState=Join-Path $root 'VaMSuiteOptimization\state.json'
+$skipPerf=$false
+if(Test-Path -LiteralPath $installedState){$j=Get-Content -LiteralPath $installedState -Raw|ConvertFrom-Json;if($j.PSObject.Properties['performance']){$skipPerf=!$j.performance}}
 foreach($p in $lock.coreTarget.PSObject.Properties){
+ if($skipPerf -and $p.Name -in 'BepInEx/plugins/VaM.Performance/VaM.Performance.dll','Custom/Scripts/DiorBear/GPUToolsOptimized/gputoolsoptimized.assetbundle'){continue}
  if((Hash (Join-Path $root $p.Name)) -ne $p.Value){throw "Optimization dependency missing/different: $($p.Name)"}
 }
 foreach($p in $lock.accelerationPayload.PSObject.Properties){

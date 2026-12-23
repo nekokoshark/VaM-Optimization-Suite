@@ -1,0 +1,24 @@
+# 图形安装器（VaM 1.22.0.13）
+
+下载 [VaM-Optimization-Suite-Installer-v0.2.0-preview.exe](https://github.com/nekokoshark/VaM-Optimization-Suite/releases/download/v0.2.0-preview/VaM-Optimization-Suite-Installer-v0.2.0-preview.exe)（约 61 MB），校验 Release 提供的 SHA-256。Windows x64、.NET Framework 4.5+。这是未做代码签名的预览版，可从仓库中的 `Installer.cs` 与 `Build-Installer.py` 自行构建。不要关闭系统安全保护。
+
+## 使用
+1. 退出 VaM，打开 EXE，浏览选择包含 VaM.exe 和 VaM_Data 的 **1.22.0.13** 游戏根目录。
+2. 选择 VDXR/OpenXR、PSP SteamVR/OpenXR、PICO XR/OpenXR 或 SteamVR 原生 OpenVR。
+3. 按需勾选基础优化（Load Acceleration + Memory + Quest3TriggerUI，包含关系必须作为一个原子组）、Performance（可选，依赖该基础组）、VRS（不安装 / 自动眼追或固定回退 / 仅固定）、OFXR 2× 补帧、可选耗时 BC7 转换。原生 OpenVR 禁用 OFXR，不能把 Native68 当成 OFXR。
+4. 点击“检查”可先进行只读预检；点击“开始安装”才写入目标，遇到冲突默认保留现有文件；确认后可勾选备份并替换已识别的 VRS/OpenComposite 文件。运行时由用户在对应官方软件中选好，安装器不修改全局 runtime 设置。
+5. 安装后在选定游戏根目录出现 `VaM Suite (所选运行环境 - 所选功能).bat`（选择 OFXR 时还生成无 FG 的备用入口）。支持眼追的 SteamVR 路线还生成 `Calibrate-Suite-EyeVRS.bat`。直接双击这些 BAT 即可，不需再打开安装器。关闭 VaM 后，在安装器中选择同一根目录并点“恢复原文件”以按事务反向恢复；已有个人数据、校准和非套件文件不会被删除。原生 OpenVR 本地复制数据目录包含 Junction，保留以避免误删游戏数据。
+
+## 内置与自动依赖
+EXE 内嵌三份锁定的上游优化发布 ZIP（Load r5、Performance r2、Quest3 词典白名单使用的原发行）、自定义 EyeVRS 参考、合法 OFXR VRS 同步构建、上游固定 VRS 发行、Valve OpenVR SDK loader 与两套脚本和输入桥源码；完整 SHA-256 索引在资源包内，提取前逐一校验。无游戏本体、个人场景或别人的 fit.bin。
+依赖目录由安装器自行管理在 LocalAppData 下；用户不需要选择依赖目录。未内置的 OpenComposite 只从官方 x64 HTTPS 地址下载并比对固定 SHA-256；若官方文件更新不匹配则停止。若检测缺少 Microsoft VC++ x64 运行库，从微软官方地址下载，校验 Microsoft Authenticode 签名再调用安装器（需要的系统提权/许可由 Windows 正常提示，不绕过）。SteamVR/Virtual Desktop Streamer/PICO Connect 本体必须从其官方软件安装；项目不私自更换驱动或运行时。OFXR 源码和许可参见 v0.1.0-preview 发布资产。
+
+## 验证范围
+已编译 EXE、内嵌载荷 SHA-256 自测；实际 EXE 解包并执行只读路由/版本检查。选择性安装的原生 OpenVR+VRS 以及 OpenXR+仅 OFXR，隔离安装/启动静态检查/回退通过，并核实未选的组件不安装。基础优化与 Performance 共用路径去重；此前确认的全套隔离安装与回退有效。仍未在三个真实头显环境验证新组合的显示、控制和帧率。VDXR、PICO XR 直连动态眼追尚未适配，本版自动使用固定 VRS。此前安装的其他 DXGI 渲染 mod 不因为未选择 VRS 就自动删除。
+
+## 自行构建
+Windows 上取得本仓库，安装 Python 3.x，运行
+```powershell
+python .\installer\Build-Installer.py
+```
+脚本自动下载锁定官方依赖、验证哈希、压缩载荷，再使用 Windows Framework64 v4.0.30319 的 csc.exe 构建 x64 WinForms EXE，并执行 `--self-test`。可选 `--cache` / `--out` 是开发者构建参数，不是普通安装器界面选项。重编哈希可能因编译器时间戳而变化，以发布校验文件为准。

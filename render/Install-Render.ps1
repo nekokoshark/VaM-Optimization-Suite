@@ -1,4 +1,4 @@
-param([string]$VaMRoot,[string]$CacheRoot=(Join-Path $env:LOCALAPPDATA 'VaM-Optimization-Suite\render-cache'),[switch]$Check,[switch]$FixedOnly,[switch]$ReplaceExisting,[switch]$BuildInputBridges)
+param([string]$VaMRoot,[string]$CacheRoot=(Join-Path $env:LOCALAPPDATA 'VaM-Optimization-Suite\render-cache'),[switch]$Check,[switch]$FixedOnly,[switch]$ReplaceExisting,[switch]$BuildInputBridges,[ValidateSet('All','VDXR','PSP-SteamVR','PICOXR','SteamVR-OpenVR')][string]$OnlyProfile='All',[switch]$NoVRS,[switch]$NoFG)
 $ErrorActionPreference='Stop'
 . (Join-Path $PSScriptRoot 'Render-Common.ps1')
 if(!$VaMRoot){$VaMRoot=Read-Host 'Enter full VaM root folder (contains VaM.exe)'}
@@ -6,6 +6,7 @@ $root=(Resolve-Path -LiteralPath $VaMRoot).Path
 Test-TargetGame $root
 $m=Get-SuiteManifest $PSScriptRoot
 Assert-VaM13 $root $m
+if($OnlyProfile -eq 'SteamVR-OpenVR' -and !$NoFG){throw 'OFXR requires OpenXR. Native OpenVR must use -NoFG.'}
 if($Check){
  Write-Host "VaM root: $root"
  foreach($profile in 'VDXR','PSP-SteamVR','PICOXR'){try{Get-RuntimeInfo $profile|Format-List}catch{Write-Warning "$profile : $_"}}
@@ -17,18 +18,17 @@ $toolRel='tools\VaMSuiteRender'
 $tool=Join-Path $root $toolRel
 if(Test-Path -LiteralPath (Join-Path $tool 'transaction.json')){throw 'An existing Suite Render transaction exists. Restore it before reinstalling.'}
 $assetKind=if($FixedOnly){'fixed'}else{'custom'}
-$vrzip=Get-Asset $m.assets.$assetKind $CacheRoot
-$ofzip=Get-Asset $m.assets.ofxr $CacheRoot
+if(!$NoVRS){$vrzip=Get-Asset $m.assets.$assetKind $CacheRoot}
+if(!$NoFG){$ofzip=Get-Asset $m.assets.ofxr $CacheRoot}
+New-Item -ItemType Directory -Path $CacheRoot -Force|Out-Null
 $stage=Join-Path $CacheRoot ('stage-'+[guid]::NewGuid().ToString('N'))
 New-Item -ItemType Directory -Path $stage | Out-Null
 $vr=Join-Path $stage 'vrs';$of=Join-Path $stage 'ofxr'
-Expand-Archive -LiteralPath $vrzip -DestinationPath $vr
-Expand-Archive -LiteralPath $ofzip -DestinationPath $of
-$wantDxgi=if($FixedOnly){$m.files.fixedDxgi}else{$m.files.customDxgi}
-if(!(Test-ExactFile (Join-Path $vr 'dxgi.dll') $wantDxgi)){throw 'VRS inner DLL hash mismatch'}
-if(!(Test-ExactFile (Join-Path $of 'XR_APILAYER_XRFrameBridge_diagnostic.dll') $m.files.ofxr)){throw 'OFXR inner DLL hash mismatch'}
+if(!$NoVRS){Expand-Archive -LiteralPath $vrzip -DestinationPath $vr;$wantDxgi=if($FixedOnly){$m.files.fixedDxgi}else{$m.files.customDxgi};if(!(Test-ExactFile (Join-Path $vr 'dxgi.dll') $wantDxgi)){throw 'VRS inner DLL hash mismatch'}}
+if(!$NoFG){Expand-Archive -LiteralPath $ofzip -DestinationPath $of;if(!(Test-ExactFile (Join-Path $of 'XR_APILAYER_XRFrameBridge_diagnostic.dll') $m.files.ofxr)){throw 'OFXR inner DLL hash mismatch'}}
 $plan=New-Object 'System.Collections.Generic.List[object]'
 function Add-Plan([string]$From,[string]$To){if(!(Test-Path -LiteralPath $From -PathType Leaf)){throw "Missing staged file $From"};$plan.Add([pscustomobject]@{from=$From;to=$To;sha256=(Get-FileDigest $From)})}
+if(!$NoVRS){
 Add-Plan (Join-Path $vr 'dxgi.dll') 'dxgi.dll'
 if($FixedOnly){
  # Preserve the upstream compatibility fields; enable fixed VRS and disable upscaling/hidden mask without assuming another runtime's optics.
@@ -51,6 +51,8 @@ if($FixedOnly){
  Add-Plan (Join-Path $vr 'tracker.exe') "$toolRel\eye\tracker.exe"
  Add-Plan (Get-Asset $m.assets.valve $CacheRoot) "$toolRel\eye\openvr_api.dll"
 }
+}
+if(!$NoFG){
 Add-Plan (Join-Path $of 'XR_APILAYER_XRFrameBridge_diagnostic.dll') "$toolRel\ofxr\XR_APILAYER_XRFrameBridge_diagnostic.dll"
 # Relative local layer manifest, no registry writes.
 $manifest=Join-Path $stage 'OFXR_V068.json'
@@ -59,9 +61,10 @@ Add-Plan $manifest "$toolRel\ofxr\OFXR_V068.json"
 $conf=Join-Path $stage 'ofxr_bridge.ini'
 @('[ofxr]','backend=nvidia','frame_generation_ratio=2','nvidia_preset=medium','nvidia_input_scale=50','nvidia_bidirectional=0','','[diagnostics]','logging_enabled=1','max_file_mb=32','flush_each_event=0','','[overlay]','position=upper_right')|Set-Content -LiteralPath $conf -Encoding Ascii
 Add-Plan $conf "$toolRel\ofxr\ofxr_bridge.ini"
+}
 foreach($name in 'Render-Common.ps1','Launch.ps1','Restore-Render.ps1','dependencies.json'){Add-Plan (Join-Path $PSScriptRoot $name) "$toolRel\$name"}
 $api=Join-Path $root 'VaM_Data\Plugins\openvr_api.dll'
-if(!(Test-ExactFile $api $m.files.oldOpenComposite) -and !(Test-ExactFile $api $m.assets.opencomposite.sha256)){
+if($OnlyProfile -ne 'SteamVR-OpenVR' -and !(Test-ExactFile $api $m.files.oldOpenComposite) -and !(Test-ExactFile $api $m.assets.opencomposite.sha256)){
  Add-Plan (Get-Asset $m.assets.opencomposite $CacheRoot) 'VaM_Data\Plugins\openvr_api.dll'
 }
 # Build user-owned input bridges against the target's installed VaM/BepInEx, only if requested or missing and compatible.
@@ -78,19 +81,24 @@ if((Test-Path -LiteralPath (Join-Path $core 'BepInEx.dll')) -and (Test-Path -Lit
   if($LASTEXITCODE -eq 0 -and (Test-Path -LiteralPath $out)){Add-Plan $out $relative}else{Write-Warning "$kind failed to build; rendering installed without this optional input bridge."}
  }
 }else{Write-Warning 'BepInEx/core or compiler missing. Input bridges not built. Install core suite separately for input compatibility.'}
-foreach($profile in 'VDXR','PSP-SteamVR','PICOXR'){
- foreach($fg in $false,$true){
-  $tag=if($fg){'VRS + OFXR'}else{'VRS'}
-  $flag=if($fg){''}else{' -NoFG'}
+$profiles=if($OnlyProfile -eq 'All'){@('VDXR','PSP-SteamVR','PICOXR')}else{@($OnlyProfile)}
+$fgOptions=if($NoFG){@($false)}else{@($false,$true)}
+foreach($profile in $profiles){
+ foreach($fg in $fgOptions){
+  $tag=if($NoVRS){if($fg){'OFXR'}else{'Base'}}elseif($fg){'VRS + OFXR'}else{'VRS'}
+  $flag=$(if($fg){''}else{' -NoFG'}) + $(if($NoVRS){' -NoVRS'}else{''})
   $name="VaM Suite ($profile - $tag).bat"
   $bat=Join-Path $stage $name
   @('@echo off','setlocal',('powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File "%~dp0tools\VaMSuiteRender\Launch.ps1" -Profile '+$profile+$flag+' %*'),'set "rc=%errorlevel%"','if not "%rc%"=="0" pause','exit /b %rc%')|Set-Content -LiteralPath $bat -Encoding Ascii
   Add-Plan $bat $name
  }
 }
+if(!$NoVRS -and !$FixedOnly -and ($OnlyProfile -in 'All','PSP-SteamVR','SteamVR-OpenVR')){
 $cb=Join-Path $stage 'Calibrate-Suite-EyeVRS.bat'
-@('@echo off','setlocal','powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File "%~dp0tools\VaMSuiteRender\Launch.ps1" -Profile PSP-SteamVR -NoFG -Calibrate','pause')|Set-Content -LiteralPath $cb -Encoding Ascii
+$calProfile=if($OnlyProfile -eq 'SteamVR-OpenVR'){'SteamVR-OpenVR'}else{'PSP-SteamVR'}
+@('@echo off','setlocal',('powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File "%~dp0tools\VaMSuiteRender\Launch.ps1" -Profile '+$calProfile+' -NoFG -Calibrate'),'pause')|Set-Content -LiteralPath $cb -Encoding Ascii
 Add-Plan $cb 'Calibrate-Suite-EyeVRS.bat'
+}
 # Plan all collisions before writing a single target file.
 $conflicts=@(foreach($e in $plan){$p=Get-SafeTarget $root $e.to;if(Test-Path -LiteralPath $p -PathType Container){throw "Target is a directory: $p"};if((Test-Path -LiteralPath $p) -and !(Test-ExactFile $p $e.sha256)){$e.to}})
 if($conflicts.Count -gt 0 -and !$ReplaceExisting){
@@ -115,6 +123,6 @@ try{
   Copy-Item -LiteralPath $e.from -Destination $dst -Force
   if(!(Test-ExactFile $dst $e.sha256)){throw "Install verification failed: $($e.to)"}
  }
- Write-Host 'INSTALL PASS: six launch files and calibration entry created. No game started. Select matching OpenXR runtime first.'
+ Write-Host 'INSTALL PASS: selected launch files created. No game started. Select the corresponding runtime before launch.'
  Write-Host 'For missing gaze, fixed VRS is selected automatically at launch. Use -Check before testing.'
 }catch{Write-Warning 'Installation interrupted. Transaction ledger retained. Use Restore-Render.ps1 to restore verified individual files.';throw}

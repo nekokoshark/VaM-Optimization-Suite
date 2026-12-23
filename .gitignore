@@ -10,3 +10,6 @@ cache/
 build/
 release-assets/
 fixture*/
+installer/build-cache/
+installer/out/
+*.part
