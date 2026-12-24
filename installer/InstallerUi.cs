@@ -157,7 +157,7 @@ namespace VaMSuiteInstaller {
     "在真实渲染帧之间生成补充画面，目标是改善显示连贯性；不等于游戏 CPU/物理频率翻倍，也可能有运动伪影。",
     "使用开启 VRS 同步的 V068 兼容候选，支持选择 OpenXR 启动路线；原生 OpenVR 不安装 OFXR，避免与其它补帧方案叠加。真实头显组合仍需要验收。"
    },"原项目：github.com/nekokoshark/VaM-OFXR");
-   HelpSection(help,"安装与恢复","目标 VaM 1.22.0.13",new[]{"安装器自动校验内置与官方依赖，创建对应游戏根目录 BAT，不修改全局 OpenXR 运行时设置。若遇文件冲突，默认停止或由用户选择备份替换；恢复按事务哈希执行。"},"版本 0.2.2-preview");
+   HelpSection(help,"安装与恢复","目标 VaM 1.22.0.13",new[]{"安装器自动校验内置与官方依赖，创建对应游戏根目录 BAT，不修改全局 OpenXR 运行时设置。若遇文件冲突，默认停止或由用户选择备份替换；恢复按事务哈希执行。"},"版本 0.2.3-preview");
    resizeHelp();
    // Log page
    logHost=new Panel{Dock=DockStyle.Fill,BackColor=Theme.Page,Visible=false};content.Controls.Add(logHost);

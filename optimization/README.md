@@ -90,3 +90,7 @@ powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File .\Build-InputBridg
 - VDXR 使用本机真实 Virtual Desktop Streamer  manifest/库的静态路由校验通过；PICO XR 识别到本机目标库，但当前是 elevated 工具进程且 ActiveRuntime 为 VDXR，按设计阻止不正确启动，无注册表修改。用户可正常非提权启动或通过 PICO Connect 选择 PICO XR Runtime 后重新 Check。两者都没有启动游戏或进行头显验收。
 
 - 最终组合带两条本机编译输入桥再次运行真实安装与恢复：两种 BRIDGE_BUILD_PASS，SUITE_INSTALL_PASS，PSP-SteamVR 使用本机真实签名 Valve OpenVR loader/client 的静态 ROUTE_CHECK_PASS；随后 Performance 恢复 3 个文件、Acc 恢复 20 个文件，SUITE_RESTORE_PASS，SteamVaM.dll 与 PicoVaM.dll 均精确撤销。Q3 数据提取/备份/恢复另行隔离测试通过。仍未执行三种头显内实际游戏验收。
+
+
+## v0.2.3 安装兼容性修复
+全新游戏缺少 `PerformancePatches/SkinMeshPartDLL.dll` 时，套件仅从已通过 SHA-256 验证的 VaM.Performance 官方依赖中暂存同哈希的完整目标文件，由原安装事务管理安装及卸载恢复。现有不匹配 DLL 仍拒绝，不降低 VaM 版本校验。

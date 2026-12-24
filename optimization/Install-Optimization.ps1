@@ -1,4 +1,4 @@
-﻿param(
+param(
  [ValidateSet('Check','Install','Restore')][string]$Action='Check',
  [Parameter(Mandatory=$true)][string]$GameRoot,
  [ValidateSet('VDXR','PSP-SteamVR','PICOXR')][string]$Profile='PSP-SteamVR',
@@ -227,6 +227,29 @@ $cache=[IO.Path]::GetFullPath($cache)
 if(-not $cache.StartsWith($root+'\',[StringComparison]::OrdinalIgnoreCase) -and -not $AllowExternalCache){throw "External cache ($cache). Use -AllowExternalCache only after approving the existing target cache path."}
 if($cache.StartsWith($root+'\',[StringComparison]::OrdinalIgnoreCase)){NoReparse $cache $root}
 NoReparse (Join-Path $root 'AddonPackages') $root
+# Fresh game installations may omit this optional performance component. The pinned
+# Performance archive contains the complete file matching the acceleration patch target.
+# Convert only this absent file to a staged payload so the upstream transaction handles
+# installation, backup and removal on restore. Never accept an unknown existing DLL.
+$skin='PerformancePatches/SkinMeshPartDLL.dll'
+$skinTarget=Child $root $skin
+if(-not(Test-Path -LiteralPath $skinTarget)){
+ $skinPatch=$am.patches.PSObject.Properties[$skin]
+ if(-not $skinPatch){throw 'Missing locked SkinMesh patch specification'}
+ $expect=$skinPatch.Value[0].target
+ $donors=@($pm.files|Where-Object{$_.path -eq $skin -and $_.sha256 -eq $expect})
+ if($donors.Count -ne 1 -or $expect -ne $common[$skin]){throw 'Missing exact SkinMesh payload donor'}
+ $source=Child (Join-Path $perf 'VaMPerformance\payload') $skin
+ if((Sha $source) -ne $expect){throw 'SkinMesh payload donor hash mismatch'}
+ $dest=Child (Join-Path $acc 'VaMAcceleration\payload') $skin
+ New-Item -ItemType Directory -Path (Split-Path -Parent $dest) -Force|Out-Null
+ Copy-Item -LiteralPath $source -Destination $dest
+ if((Sha $dest) -ne $expect){throw 'Staged SkinMesh hash mismatch'}
+ $am.patches.PSObject.Properties.Remove($skin)
+ $am.payload|Add-Member -NotePropertyName $skin -NotePropertyValue $expect
+ $am|ConvertTo-Json -Depth 30|Set-Content -LiteralPath (Join-Path $acc 'VaMAcceleration\components.json') -Encoding UTF8
+ Write-Output 'SKINMESH_STAGE_PASS: missing optional file is staged from verified Performance payload; original game untouched in check.'
+}
 foreach($p in $am.patches.PSObject.Properties){
  $sha=Sha (Child $root $p.Name);$allowed=@($p.Value|ForEach-Object{$_.base;$_.target})
  if($sha -notin $allowed){throw "Unsupported game base: $($p.Name) $sha"}
