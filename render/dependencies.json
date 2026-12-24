@@ -2,9 +2,9 @@
   "schema": 1,
   "assets": {
     "custom": {
-      "name": "EyeVRS-Custom-20261220.zip",
-      "url": "https://github.com/nekokoshark/VaM-Optimization-Suite/releases/download/v0.1.0-preview/EyeVRS-Custom-20261220.zip",
-      "sha256": "41BA588C66EB83B9AC551637B8DAE1C2FA35379D148A864CA877FBC3D58F5657"
+      "name": "EyeVRS-Custom-20261224-ResizeFix.zip",
+      "url": "https://github.com/nekokoshark/VaM-Optimization-Suite/releases/download/v0.2.2-preview/EyeVRS-Custom-20261224-ResizeFix.zip",
+      "sha256": "04666CB59CD6F6FB6AFEEC9FD986095001AE1C122881F86271BF2E195EAD2EB0"
     },
     "ofxr": {
       "name": "OFXR-VRS-V068.zip",
@@ -33,7 +33,7 @@
     }
   },
   "files": {
-    "customDxgi": "BFAFA6CC25B3A9465BCAD7D6DCCAD7957C9B83E0696167012E4801E4AD5A9835",
+    "customDxgi": "CE0ED5DD9DC8563D5C933C2A653D7C40DBB692DABF6EBA96A2EF9B2D250702A5",
     "tracker": "7FEB1C2C7DDC5FA36FAC482EDFC028E8ADFF27486DD3E2A2CAE17698AE628B5B",
     "customConfig": "DED011543F7D911D24EE486397A1DB764E4C0D860F02731A9BF474979FEFCFF3",
     "ofxr": "E43C017A9F96283380705C2630E6229F78C4FE25D0DF332B2FE3D6FB8FD80D7B",

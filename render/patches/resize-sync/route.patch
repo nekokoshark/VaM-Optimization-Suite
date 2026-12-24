@@ -1,0 +1,19 @@
+--- a/src/src/openvr/route.hpp
++++ b/src/src/openvr/route.hpp
+@@ -111,7 +111,15 @@
+    LOG_INFO<<"Native68 interrupted eye="<<int(i)<<" kind="<<int(err.kind)<<" status="<<err.status<<" source="<<err.width<<"x"<<err.height<<" expected="<<w<<"x"<<h;
+    discard=true;
+    if(err.kind==Fault::Resize){
+-    stop("stereo resize");resetPairing();retryAt=0;
++    stop("stereo resize");resetPairing();retryAt=GetTickCount64()+3000;
++    // A left-eye size mismatch is detected before Native68 submits any eye.
++    // Send the entire current original stereo pair instead of returning fake success.
++    // If size changed on the right, preserve discard until the next WaitGetPoses.
++    if(same&&i==vr::Eye_Left){
++     discard=false;
++     bridgevrs::observe(i,t,b);
++     return port.sub(port.self,i,t,b,flags);
++    }
+    }else if(err.kind==Fault::Pair)recover("stereo mismatch");
+    else if(err.kind==Fault::Pose||err.status==vr::VRCompositorError_DoNotHaveFocus)recover("lost pose or focus");
+    else stop("device, thread or submission error");

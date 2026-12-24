@@ -13,7 +13,7 @@ using System.Windows.Forms;
 
 namespace VaMSuiteInstaller {
  static class Program {
-  public const string Version = "0.2.1-preview";
+  public const string Version = "0.2.2-preview";
   [STAThread] static int Main(string[] args) {
    if(args.Length==2 && args[0]=="--self-test") {
     try { using(var p=new Payload()){p.Verify();File.WriteAllText(args[1],"PAYLOAD_SELF_TEST_PASS "+p.Count+" entries, all embedded hashes verified",Encoding.UTF8);} return 0; }
@@ -84,8 +84,8 @@ namespace VaMSuiteInstaller {
    var all=new List<string>{"-NoProfile","-NonInteractive","-ExecutionPolicy","RemoteSigned","-File",script};all.AddRange(args);
    psi.Arguments=String.Join(" ",all.Select(Quote));psi.UseShellExecute=false;psi.CreateNoWindow=true;psi.RedirectStandardOutput=true;psi.RedirectStandardError=true;psi.RedirectStandardInput=true;
    psi.EnvironmentVariables["PSModulePath"]=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.System),@"WindowsPowerShell\v1.0\Modules")+";"+Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles),@"WindowsPowerShell\Modules");
-   psi.WorkingDirectory=Path.GetDirectoryName(script);using(var p=new Process()){p.StartInfo=psi;p.OutputDataReceived+=(s,e)=>{if(e.Data!=null)log(e.Data);};p.ErrorDataReceived+=(s,e)=>{if(e.Data!=null)log(e.Data);};
-    p.Start();p.StandardInput.Close();p.BeginOutputReadLine();p.BeginErrorReadLine();p.WaitForExit();p.WaitForExit();if(p.ExitCode!=0)throw new InvalidOperationException(Path.GetFileName(script)+" failed with exit code "+p.ExitCode);}
+   psi.WorkingDirectory=Path.GetDirectoryName(script);var errors=new Queue<string>();var recent=new Queue<string>();var sync=new object();Action<Queue<string>,string> capture=(q,line)=>{if(line==null)return;lock(sync){if(q.Count>=12)q.Dequeue();q.Enqueue(line);log(line);}};using(var p=new Process()){p.StartInfo=psi;p.OutputDataReceived+=(s,e)=>capture(recent,e.Data);p.ErrorDataReceived+=(s,e)=>capture(errors,e.Data);
+    p.Start();p.StandardInput.Close();p.BeginOutputReadLine();p.BeginErrorReadLine();p.WaitForExit();p.WaitForExit();if(p.ExitCode!=0){string detail=String.Join(Environment.NewLine,(errors.Count>0?errors:recent).ToArray());if(detail.Length>1400)detail=detail.Substring(0,1400)+"...";throw new InvalidOperationException(Path.GetFileName(script)+" failed with exit code "+p.ExitCode+Environment.NewLine+Environment.NewLine+detail+Environment.NewLine+"See Run Log for full output.");}}
   }
   public void Execute(Action<string> log){
    Root=Path.GetFullPath(Root);if(!File.Exists(Path.Combine(Root,"VaM.exe")) || !Directory.Exists(Path.Combine(Root,"VaM_Data")))throw new InvalidOperationException("Please select the folder containing VaM.exe and VaM_Data.");

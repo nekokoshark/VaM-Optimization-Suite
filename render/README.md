@@ -2,6 +2,9 @@
 
 独立于四项优化整合包。目标是统一 VDXR、PSP 的 SteamVR OpenXR、PICO XR 三种启动路由；每种路由生成一份不带 FG 与一份带 OFXR FG 的 BAT。不会修改全局 OpenXR runtime 或 PICO 固件，不会启动游戏来完成安装。SteamVR 的此处 FG 是 OpenComposite → SteamVR OpenXR → OFXR，不是原机另一条原生 SteamVR + Native68 路线。
 
+## v0.2.2：原生 SteamVR 纹理重建回退
+更新自定义 VRS 桥，原生 Native68 用户的尺寸切换修复详见 [源码差分与验证](patches/resize-sync/README.md)。Native68 本身仍不打包，三种 OpenXR 的 OFXR 路径不变。
+
 ## 安装（普通用户）
 1. 从本仓库取得 release 或检出仓库。安装和配置所需的官方 PC 串流软件、SteamVR（PSP 路线）及 NVIDIA GPU 驱动。VC++ x64 运行库请使用微软官方 https://aka.ms/vs/17/release/vc_redist.x64.exe ；与 VaM 一样不随仓库分发。
 2. 在游戏退出后双击 `Install-Render.bat`，输入自己的 VaM **1.22.0.13** 根目录（有 VaM.exe、VaM_Data）。它会自动从固定 HTTPS 地址下载、校验 SHA-256 并安装 VRS、OFXR 及 Valve tracker loader；已有同哈希文件跳过，若目标不同则询问并备份，拒绝时不修改目标文件。已有 OpenComposite 为已知参考版本时直接复用，否则下载经验证的官方 x64 OpenComposite，替换前询问并备份。官方动态下载地址若改变文件哈希会停止，不静默安装未知更新。下载缓存保存在本机 LocalAppData。不能联网时，可从官方发布取得锁定资产放入缓存（见 dependencies.json）。

@@ -45,7 +45,7 @@ def main():
   if z.testzip() is not None:raise RuntimeError('Payload archive failed CRC')
  csc=pathlib.Path(r'C:\Windows\Microsoft.NET\Framework64\v4.0.30319\csc.exe')
  if not csc.exists():raise RuntimeError('Microsoft .NET Framework C# compiler missing')
- exe=out/'VaM-Optimization-Suite-Installer-v0.2.1-preview.exe'
+ exe=out/'VaM-Optimization-Suite-Installer-v0.2.2-preview.exe'
  opts=['/nologo','/codepage:65001','/target:winexe','/platform:x64','/optimize+','/r:System.dll','/r:System.Core.dll','/r:System.Drawing.dll','/r:System.Windows.Forms.dll','/r:System.IO.Compression.dll','/r:System.IO.Compression.FileSystem.dll','/resource:'+str(payload)+',VaMSuite.Payload.zip','/out:'+str(exe),str(HERE/'Installer.cs'),str(HERE/'InstallerUi.cs')]
  subprocess.run([str(csc)]+opts,check=True)
  report=out/'installer-self-test.txt'
