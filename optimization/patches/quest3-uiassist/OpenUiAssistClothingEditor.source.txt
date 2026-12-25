@@ -1,0 +1,43 @@
+        internal void OpenUiAssistClothingEditor()
+        {
+            UiAssistHudLink.CancelPending();
+            Atom target = FindClosestPerson(false);
+            if (target == null)
+            {
+                // Right after a scene load the VR view can face away from every
+                // Person; the editor only needs a target atom — take the
+                // nearest one instead of failing outright.
+                target = FindClosestPerson(PersonGenderFilter.Any, true);
+            }
+            if (target == null)
+            {
+                LogError("UIAssist clothing editor: no Person atom exists in the scene.");
+                return;
+            }
+
+            UiAssistAceBinding binding = null;
+            try
+            {
+                string reason;
+                binding = UiAssistAceBinding.FindActive(out reason);
+                if (binding == null || !binding.Configure(target.name))
+                {
+                    LogInfo("UIAssist clothing editor unavailable; opening native clothing tab: " + reason);
+                    _host.StartCoroutine(OpenPersonPanel(target, "Clothing"));
+                    return;
+                }
+                ForcePersonEditorOpen(target);
+                binding.Activate();
+                SuperController.singleton.activeUI = SuperController.ActiveUI.None;
+                SuperController.singleton.ShowMainHUD(true, false);
+                binding.BuildAndShow(target.name);
+            }
+            catch (Exception exception)
+            {
+                if (binding != null)
+                    try { binding.Restore(); }
+                    catch (Exception restore) { LogError("UIAssist restore failed: " + restore.Message); }
+                LogError("UIAssist clothing editor open failed; using native clothing tab: " + exception.Message);
+                _host.StartCoroutine(OpenPersonPanel(target, "Clothing"));
+            }
+        }

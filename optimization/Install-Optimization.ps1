@@ -1,4 +1,4 @@
-param(
+﻿param(
  [ValidateSet('Check','Install','Restore')][string]$Action='Check',
  [Parameter(Mandatory=$true)][string]$GameRoot,
  [ValidateSet('VDXR','PSP-SteamVR','PICOXR')][string]$Profile='PSP-SteamVR',
@@ -218,6 +218,24 @@ if($Action -eq 'Restore'){
  $state.status='restored';Save-Suite $state
  Write-Output 'SUITE_RESTORE_PASS. Existing VR route installations were not changed.';exit 0
 }
+# Replace the pinned Quest3TriggerUI component only after verifying the upstream archive.
+# Restore continues to use the original transaction journal; no parallel hotloader is installed.
+$qfix=$lock.quest3Compatibility
+$qrel=$qfix.path
+$qentry=$am.payload.PSObject.Properties[$qrel]
+if(-not $qentry -or $qentry.Value -ne $qfix.baseSha256 -or $common[$qrel] -ne $qfix.baseSha256){throw 'Quest3 compatibility base hash mismatch'}
+if(@($pm.files|Where-Object{$_.path -eq $qrel}).Count -ne 0){throw 'Quest3 compatibility target overlaps Performance payload'}
+$qsrc=Child $PSScriptRoot $qfix.file
+if((Sha $qsrc) -ne $qfix.sha256){throw 'Quest3 compatibility overlay hash mismatch'}
+$qdest=Child (Join-Path $acc 'VaMAcceleration\payload') $qrel
+if((Sha $qdest) -ne $qfix.baseSha256){throw 'Quest3 compatibility staged base mismatch'}
+Copy-Item -LiteralPath $qsrc -Destination $qdest -Force
+if((Sha $qdest) -ne $qfix.sha256){throw 'Quest3 compatibility copy failed'}
+$qentry.Value=$qfix.sha256
+$common[$qrel]=$qfix.sha256
+$am|ConvertTo-Json -Depth 30|Set-Content -LiteralPath (Join-Path $acc 'VaMAcceleration\components.json') -Encoding UTF8
+Write-Output "QUEST3_UIASSIST_COMPAT_PASS revision=$($qfix.revision); original acceleration archive unchanged."
+
 # Upstream Acc installer always prepares caches and may apply its known, hash-matched Naturalis package edits.
 # Default NO BC7; external cache requires an explicit flag.
 $prefs=Join-Path $root 'prefs.json';$cache='Cache'

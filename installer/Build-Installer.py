@@ -35,6 +35,9 @@ def main():
   for p in (ROOT/mod).rglob('*'):
    if p.is_file() and p.suffix.lower() in ('.ps1','.bat','.json','.cs','.md') and not any(x in ('packages','build','cache') for x in p.relative_to(ROOT/mod).parts):
     files.append((p,'scripts/'+p.relative_to(ROOT).as_posix()))
+ compat=opt['quest3Compatibility']; patch=ROOT/'optimization'/compat['file']
+ if digest(patch)!=compat['sha256']:raise RuntimeError('Quest3 compatibility overlay checksum mismatch')
+ files.append((patch,'scripts/optimization/'+compat['file']))
  files.append((HERE/'Ensure-Prerequisites.ps1','scripts/Ensure-Prerequisites.ps1'))
  payload=out/'InstallerPayload.zip'
  with zipfile.ZipFile(payload,'w',zipfile.ZIP_DEFLATED,compresslevel=6) as z:
@@ -45,7 +48,7 @@ def main():
   if z.testzip() is not None:raise RuntimeError('Payload archive failed CRC')
  csc=pathlib.Path(r'C:\Windows\Microsoft.NET\Framework64\v4.0.30319\csc.exe')
  if not csc.exists():raise RuntimeError('Microsoft .NET Framework C# compiler missing')
- exe=out/'VaM-Optimization-Suite-Installer-v0.2.3-preview.exe'
+ exe=out/'VaM-Optimization-Suite-Installer-v0.2.4-preview.exe'
  opts=['/nologo','/codepage:65001','/target:winexe','/platform:x64','/optimize+','/r:System.dll','/r:System.Core.dll','/r:System.Drawing.dll','/r:System.Windows.Forms.dll','/r:System.IO.Compression.dll','/r:System.IO.Compression.FileSystem.dll','/resource:'+str(payload)+',VaMSuite.Payload.zip','/out:'+str(exe),str(HERE/'Installer.cs'),str(HERE/'InstallerUi.cs')]
  subprocess.run([str(csc)]+opts,check=True)
  report=out/'installer-self-test.txt'

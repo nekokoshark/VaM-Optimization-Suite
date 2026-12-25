@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Drawing;
 using System.Drawing.Drawing2D;
 using System.Drawing.Imaging;
@@ -127,7 +127,7 @@ namespace VaMSuiteInstaller {
    helpScroll.Controls.Add(help);hg.Controls.Add(helpScroll,0,1);helpHost.Controls.Add(hg);
    Action resizeHelp=()=>{int w=Math.Max(400,helpScroll.ClientSize.Width-22);help.SuspendLayout();foreach(Control c2 in help.Controls){var card=c2 as InfoCard;if(card!=null)card.FitWidth(w);}help.ResumeLayout();};
    helpScroll.Resize+=(a,b)=>resizeHelp();
-   HelpSection(help,"Quest3TriggerUI  ·  4.6.302","VR 原生交互与资源浏览（包含于基础优化）",new[]{
+   HelpSection(help,"Quest3TriggerUI  ·  4.6.302 UI Assist 兼容修订","VR 原生交互与资源浏览（包含于基础优化）",new[]{
     "手柄操作：右手食指扳机与握把组合呼出空间键盘；长按食指扳机打开径向快捷菜单，便于在不离开 VR 的情况下进行操作。映射依运行环境与手柄支持而异。",
     "离线拼音输入：内置中文词典、全拼和简拼、候选词联想、逐段提交与可选词频记忆；不必通过网络输入法。",
     "预设与文件浏览：在 VR 内管理外观、替换、服装、发型、皮肤等资源；显示 VAR 包内资源，支持搜索、排序、标签页及其浏览状态，并可选择目标人物。",
@@ -135,6 +135,9 @@ namespace VaMSuiteInstaller {
     "收藏坞与编辑器：服装、预设、场景与表情缩略图浏览；拖动排序、标签分类、快捷切换收藏和锁定已穿服装。",
     "辅助交互：多机位拍照、自动跟随 Windows 默认音频设备、物理降载快捷选项、头发模拟与碰撞调节、包管理器卡顿防护（可配置）。",
     "新旧插件依赖：该版本的内存功能已从 TriggerUI 主体迁出，由 VaM.Memory 承担。本安装器统一使用 Load 加速包中匹配的插件版本，并补齐独立发布中缺少的拼音词典；不会再叠装另一套 TriggerUI DLL。"
+   ,"完整扩展功能需要另行安装对应插件：UI Assist（含 ACE 的版本）及 AtomStorablesCatalogue、BrowserAssist、AlternateUI、Embody、Timeline.287、LightLinker、vecterror._MorphCollection_.26、GoingGoingGone.15、BetterBends.15、OrificeDynamics.30。"
+    ,"此次修订直接打开活跃且具备 ACE 的 UI Assist 服装编辑器，不依赖 Lee 或任何特定 UIAP。没有受支持的 ACE 时回退原版服装页；其他可选功能缺少依赖不会自动启用。"
+    ,"具体包名、对应功能与版本参见项目 optimization/UIASSIST-COMPATIBILITY.md。付费插件和个人菜单预设不随安装器分发。"
    },"原项目：github.com/nekokoshark/Quest3TriggerUI");
    HelpSection(help,"VaM-Load-Acceleration  ·  1.8.26-r5","降低重复加载与资源索引开销",new[]{
     "通过人物、资源目录、包索引、形变和载入阶段缓存，减少重复读取、解析和初始化；使用预建缓存加快后续加载。",
@@ -157,7 +160,7 @@ namespace VaMSuiteInstaller {
     "在真实渲染帧之间生成补充画面，目标是改善显示连贯性；不等于游戏 CPU/物理频率翻倍，也可能有运动伪影。",
     "使用开启 VRS 同步的 V068 兼容候选，支持选择 OpenXR 启动路线；原生 OpenVR 不安装 OFXR，避免与其它补帧方案叠加。真实头显组合仍需要验收。"
    },"原项目：github.com/nekokoshark/VaM-OFXR");
-   HelpSection(help,"安装与恢复","目标 VaM 1.22.0.13",new[]{"安装器自动校验内置与官方依赖，创建对应游戏根目录 BAT，不修改全局 OpenXR 运行时设置。若遇文件冲突，默认停止或由用户选择备份替换；恢复按事务哈希执行。"},"版本 0.2.3-preview");
+   HelpSection(help,"安装与恢复","目标 VaM 1.22.0.13",new[]{"安装器自动校验内置与官方依赖，创建对应游戏根目录 BAT，不修改全局 OpenXR 运行时设置。若遇文件冲突，默认停止或由用户选择备份替换；恢复按事务哈希执行。"},"版本 0.2.4-preview");
    resizeHelp();
    // Log page
    logHost=new Panel{Dock=DockStyle.Fill,BackColor=Theme.Page,Visible=false};content.Controls.Add(logHost);

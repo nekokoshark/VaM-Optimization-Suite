@@ -94,3 +94,6 @@ powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File .\Build-InputBridg
 
 ## v0.2.3 安装兼容性修复
 全新游戏缺少 `PerformancePatches/SkinMeshPartDLL.dll` 时，套件仅从已通过 SHA-256 验证的 VaM.Performance 官方依赖中暂存同哈希的完整目标文件，由原安装事务管理安装及卸载恢复。现有不匹配 DLL 仍拒绝，不降低 VaM 版本校验。
+
+### UI Assist compatibility (v0.2.4-preview)
+See [UI Assist compatibility and dependency notes](UIASSIST-COMPATIBILITY.md). The installer ships the preset-independent Quest3TriggerUI revision; no third-party paid plugin or personal UIAP is bundled.
