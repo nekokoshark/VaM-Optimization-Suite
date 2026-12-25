@@ -13,7 +13,7 @@ using System.Windows.Forms;
 
 namespace VaMSuiteInstaller {
  static class Program {
-  public const string Version = "0.2.4-preview";
+  public const string Version = "0.2.5-preview";
   [STAThread] static int Main(string[] args) {
    if(args.Length==2 && args[0]=="--self-test") {
     try { using(var p=new Payload()){p.Verify();File.WriteAllText(args[1],"PAYLOAD_SELF_TEST_PASS "+p.Count+" entries, all embedded hashes verified",Encoding.UTF8);} return 0; }

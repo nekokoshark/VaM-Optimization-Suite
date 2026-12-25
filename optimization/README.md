@@ -97,3 +97,7 @@ powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File .\Build-InputBridg
 
 ### UI Assist compatibility (v0.2.4-preview)
 See [UI Assist compatibility and dependency notes](UIASSIST-COMPATIBILITY.md). The installer ships the preset-independent Quest3TriggerUI revision; no third-party paid plugin or personal UIAP is bundled.
+
+
+### v0.2.5-preview：场景保存与换头
+参见 [场景原始外观重置、保存开关及通用换头](SCENE-MEMORY-AND-HEAD.md)。

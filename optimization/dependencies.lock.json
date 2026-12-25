@@ -243,12 +243,13 @@
     },
     "targetGameVersion": "1.22.0.13",
     "quest3Compatibility": {
-      "revision": "4.6.302-uiassistcompat1",
+      "revision": "4.6.302-uiassist-scene-head-r2",
       "path": "BepInEx/plugins/Quest3TriggerUI/Quest3TriggerUI.payload.dll.disabled",
-      "file": "patches/quest3-uiassist/Quest3TriggerUI.payload.dll.disabled",
+      "file": "patches/quest3-scene-head/Quest3TriggerUI.payload.dll.disabled",
       "baseSha256": "cf6a8572fca70e276d7708a31b9313bc764283ad21c7c387486fad8875a82c39",
-      "sha256": "9976e9ca7b9df4ff5f8503c6d0420dd252d20266da6927073dfee312c5a2c7c8",
-      "sourceCommit": "c4c729c1868fd60781ec6aa9cead06ab4428be3b"
+      "sha256": "9360c616aee0b9394a41dcc7a69151ec4046883a2a3cbc2b96701a5501b97583",
+      "sourceCommit": "c4c729c1868fd60781ec6aa9cead06ab4428be3b",
+      "previousOverlaySha256": "9976e9ca7b9df4ff5f8503c6d0420dd252d20266da6927073dfee312c5a2c7c8"
     }
   }
 }

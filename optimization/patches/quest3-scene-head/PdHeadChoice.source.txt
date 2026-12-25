@@ -1,0 +1,34 @@
+﻿
+        // Additional button in the existing person card; the two previous actions are retained.
+        private static void AddPdHeadChoice(GameObject go)
+        {
+            RectTransform rt = (RectTransform)go.transform;
+            Transform replace = rt.Find("PdChoice 替 换");
+            Transform appearance = rt.Find("PdChoice 外 观");
+            if (replace == null || appearance == null)
+                throw new InvalidOperationException("人物选择界面与预期不符");
+            RectTransform a = (RectTransform)replace;
+            RectTransform b = (RectTransform)appearance;
+            a.anchoredPosition = new Vector2(a.anchoredPosition.x, 19f);
+            b.anchoredPosition = new Vector2(b.anchoredPosition.x, 19f);
+            a.sizeDelta = new Vector2(a.sizeDelta.x, 30f);
+            b.sizeDelta = new Vector2(b.sizeDelta.x, 30f);
+            CreatePdOverlayButton(rt, "换头", 0f,
+                new Color(0.16f, 0.24f, 0.47f, 1f),
+                new UnityEngine.Events.UnityAction(ApplyPdHeadChoice));
+            RectTransform head = (RectTransform)rt.Find("PdChoice 换头");
+            head.anchoredPosition = new Vector2(0f, -19f);
+            head.sizeDelta = new Vector2(FavCellW - 8f, 30f);
+        }
+
+        private static void ApplyPdHeadChoice()
+        {
+            if (_pdPersonOverlay != null) _pdPersonOverlay.SetActive(false);
+            string path = _pdOverlayPath;
+            if (string.IsNullOrEmpty(path)) return;
+            Atom target = PdEffectiveTarget();
+            if (target == null) return;
+            if (_pdQuick == null) _pdQuick = new SceneQuickActions(Quest3TriggerUIPlugin.Instance);
+            try { PresetHeadApply.Apply(target, path, _pdQuick); }
+            catch (Exception e) { Error(e); }
+        }

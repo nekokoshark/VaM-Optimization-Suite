@@ -1,0 +1,16 @@
+# Public r5 head-swap compatibility
+
+This is a source-only port of the generic Quest3TriggerUI head-swap correction into the installed r5 / v0.2.4 payload. It adds a third action in the Person favorites card. The original appearance and full replacement actions remain unchanged. The new action applies the selected appearance morphs to the face while retaining the existing body's morphs and skin, then uses native HairPresets to load the hairstyle. The implementation uses the female Genesis 2 21556-vertex geometry map; it does not assume every gender/mesh has the same topology.
+
+Unavailable, disabled or ambiguous morph entries are reported instead of aborting the entire preset; explicit UIDs never fall back to another morph's display name. A partial preset without any usable selected-side contribution is not applied. Missing resources themselves are not synthesized or replaced.
+
+## Rebuild
+1. Obtain Quest3TriggerUI source revision c4c729c1868fd60781ec6aa9cead06ab4428be3b from its public source repository, in a separate build directory.
+2. Add the four Preset*.cs in this directory to its src folder. Insert LoadHeadExtractedPreset.source.txt's method into SceneQuickActions, and PdHeadChoice.source.txt's two methods into the UiAssistHudLink partial class (UiAssistPresetDock.cs). The stock methods are not replaced.
+3. Build a donor with the upstream tools/build_payload.py using VaM 1.22.0.13 managed references and the pinned BepInEx references.
+4. Compile MergeHead.cs using Mono.Cecil. Pass exact v0.2.4 base payload, donor DLL, output DLL, VaM_Data/Managed, BepInEx/core, in that order. VerifyHead.cs checks the resulting candidate against the exact old payload.
+
+## Offline tests
+Set VAM_ROOT to the VaM 1.22.0.13 game root. Compile each test separately with tests/FlowStubs.cs, PresetMorphSections.cs, PresetMorphSplit.cs, and PresetMorphHeadMask.cs. Use references to VaM_Data/Managed/Assembly-CSharp.dll, UnityEngine.dll, UnityEngine.CoreModule.dll. MissingReferenceTests.exe takes a new empty fixture directory; McmFlowTests.exe takes modified and a new empty fixture directory. These tests use isolated engine boundary doubles; no user game scene or package is accessed. Actual VR interaction remains an end-user runtime test.
+## Public scene memory overlay
+Build SuiteSceneMemory.cs, SuiteSceneStore.cs, SuiteSceneSnapshot.cs and SuiteSceneToggleCaption.cs together as SuiteSceneDonor.dll (namespace Quest3TriggerUI), targeting the game Managed assemblies and pinned BepInEx/Harmony. Compile MergePublicScene.cs with Mono.Cecil. Invoke it with the verified head-overlay DLL, SuiteSceneDonor.dll, output DLL, game Managed directory and BepInEx/core directory, in that order. The combined installer overlay preserves the prior UI Assist compatibility patch; the head overlay adds one changed old method, the scene overlay adds five changed old methods. All other existing method bodies and assembly references are preserved. The included tests/PublicSceneTests.cs is an isolated scene-memory state-machine test; compile it with SuiteSceneMemory.cs and SuiteSceneStore.cs, the game Assembly-CSharp.dll and UnityEngine.CoreModule.dll, set VAM_ROOT to the reference game directory and pass an empty fixture directory. It uses engine doubles and does not load a real scene. It does not bundle personal data.

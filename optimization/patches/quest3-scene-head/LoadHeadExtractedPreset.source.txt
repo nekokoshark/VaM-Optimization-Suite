@@ -1,0 +1,94 @@
+﻿        internal void LoadHeadExtractedPreset(Atom target, string path,
+            string managerId, string label,
+            Func<JSONClass, JSONClass> extract, bool nativeFile, Action beforeLoad)
+        {
+            if (_appearanceLoadBusy)
+            {
+                LogError(label + ": a preset load is already running.");
+                return;
+            }
+            _appearanceLoadBusy = true;
+            MeshVR.PresetManagerControl ctl = null;
+            JSONStorableUrl url = null;
+            JSONStorableBool auto = null;
+            bool oldAuto = false, oldLock = false;
+            string oldPath = null;
+            string tempPath = null;
+            try
+            {
+                string text = FileManager.ReadAllText(path, false);
+                if (string.IsNullOrEmpty(text))
+                    throw new InvalidOperationException(
+                        "preset file is unreadable: " + path);
+                JSONClass extracted = extract(JSON.Parse(text).AsObject);
+                if (extracted == null)
+                    throw new InvalidOperationException(
+                        "preset has no matching section: " + path);
+
+                ctl = target.GetStorableByID(managerId)
+                    as MeshVR.PresetManagerControl;
+                if (ctl == null)
+                    throw new InvalidOperationException(
+                        "target Person has no " + managerId + " manager.");
+                MeshVR.PresetManager pm = PresetManagerOf(ctl);
+                url = ctl.GetUrlJSONParam("presetBrowsePath");
+                auto = ctl.GetBoolJSONParam("loadPresetOnSelect");
+                if (pm == null || url == null || auto == null)
+                    throw new InvalidOperationException(
+                        managerId + " preset parameters are unavailable.");
+
+                oldAuto = auto.val;
+                oldLock = ctl.lockParams;
+                oldPath = url.val;
+                auto.val = false;
+                ctl.lockParams = false;
+                if (nativeFile)
+                {
+                    // Sections that stream asset bundles (hair) misbehave
+                    // when injected via LoadPresetFromJSON — the first apply
+                    // lands before the bundle is ready. Routing the same
+                    // JSON through a temp .vap and the manager's native
+                    // path-load makes VaM's own async pipeline handle it,
+                    // exactly like picking the file in the stock UI.
+                    tempPath = TempSectionPresetPath(pm);
+                    File.WriteAllText(tempPath, extracted.ToString(),
+                        new System.Text.UTF8Encoding(false));
+                    if (string.IsNullOrEmpty(pm.GetPresetNameFromFilePath(tempPath)))
+                        throw new InvalidOperationException("native preset path rejected: " + tempPath);
+                    if (beforeLoad != null) beforeLoad();
+                    if (ctl.GetPresetFilePathAction("LoadPresetWithPath")
+                        != null)
+                        ctl.CallPresetFileAction(
+                            "LoadPresetWithPath", tempPath);
+                    else
+                    {
+                        url.val = SuperController.singleton.NormalizePath(
+                            tempPath);
+                        ctl.CallAction("LoadPreset");
+                    }
+                }
+                else
+                {
+                    url.val = SuperController.singleton.NormalizePath(path);
+                    if (beforeLoad != null) beforeLoad();
+                    pm.LoadPresetFromJSON(extracted, false);
+                }
+                LogInfo(label + " load dispatched: " + path);
+            }
+            catch (Exception exception)
+            {
+                LogError(label + " load failed: " + exception);
+            }
+            finally
+            {
+                if (url != null) url.val = oldPath;
+                if (auto != null) auto.val = oldAuto;
+                if (ctl != null) ctl.lockParams = oldLock;
+                if (tempPath != null)
+                {
+                    try { File.Delete(tempPath); }
+                    catch { }
+                }
+                _appearanceLoadBusy = false;
+            }
+        }
