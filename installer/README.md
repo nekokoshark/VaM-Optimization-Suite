@@ -1,6 +1,6 @@
 # 图形安装器（VaM 1.22.0.13）
 
-下载 [VaM-Optimization-Suite-Installer-v0.2.5-preview.exe](https://github.com/nekokoshark/VaM-Optimization-Suite/releases/download/v0.2.5-preview/VaM-Optimization-Suite-Installer-v0.2.5-preview.exe)（约 61 MB），校验 [v0.2.5-preview Release](https://github.com/nekokoshark/VaM-Optimization-Suite/releases/tag/v0.2.5-preview) 提供的 SHA-256；该页面同时列出完整功能依赖清单。Windows x64、.NET Framework 4.5+。这是未做代码签名的预览版，可从仓库中的 `Installer.cs` 与 `Build-Installer.py` 自行构建。不要关闭系统安全保护。
+下载 [VaM-Optimization-Suite-Installer-v0.2.6-preview.exe](https://github.com/nekokoshark/VaM-Optimization-Suite/releases/download/v0.2.6-preview/VaM-Optimization-Suite-Installer-v0.2.6-preview.exe)（约 61 MB），校验 [v0.2.6-preview Release](https://github.com/nekokoshark/VaM-Optimization-Suite/releases/tag/v0.2.6-preview) 提供的 SHA-256；该页面同时列出完整功能依赖清单。Windows x64、.NET Framework 4.5+。这是未做代码签名的预览版，可从仓库中的 `Installer.cs` 与 `Build-Installer.py` 自行构建。不要关闭系统安全保护。
 
 ## 新界面
 

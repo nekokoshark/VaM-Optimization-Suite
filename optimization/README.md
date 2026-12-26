@@ -25,7 +25,7 @@ powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File .\Install-Optimiza
 |---|---|---|
 | 场景与人物加载优化 | Load Acceleration 1.8.26-r5 | [固定官方 Release](https://github.com/nekokoshark/VaM-Load-Acceleration/releases/tag/v1.8.26-r5) |
 | 内存优化 | 已整合在上述包中的 VaM.Memory 1.8.26 | [原项目](https://github.com/nekokoshark/VaM-Memory) |
-| VR 控制、预设浏览、交互 | 已整合在上述包中的 Quest3TriggerUI 4.6.302 | [原项目](https://github.com/nekokoshark/Quest3TriggerUI) |
+| VR 控制、预设浏览、交互 | 已锁定上述包的 HotLoader；payload 替换为 Quest3TriggerUI 4.6.356 完整兼容版 | [原项目](https://github.com/nekokoshark/Quest3TriggerUI) |
 | VR 性能优化 | VaM.Performance 0.7.70-r2 独立插件 | [固定官方 Release](https://github.com/nekokoshark/VaM.Performance/releases/tag/v0.7.70-r2) |
 
 前 3 项在官方 Load Acceleration 1.8.26 中已经冻结合并，Memory 又与 Quest3TriggerUI 共享源码；不得把独立旧版 Memory 1.5.0、独立 Q3 loader/payload 再叠上来。四项优化套件实际只有两条核心上游安装事务。Quest3TriggerUI 仍使用 `Quest3TriggerUI.payload.dll.disabled` 由 HotLoader 加载，避免普通 DLL 重复加载。输入法词典不在 Acc 冻结包中，因此额外自动下载和验证官方完整 Quest3TriggerUI v4.6.302 ZIP，只白名单提取四个公开拼音词典（不提取 DLL、不覆盖已有字典或个人词频）。
@@ -101,3 +101,7 @@ See [UI Assist compatibility and dependency notes](UIASSIST-COMPATIBILITY.md). T
 
 ### v0.2.5-preview：场景保存与换头
 参见 [场景原始外观重置、保存开关及通用换头](SCENE-MEMORY-AND-HEAD.md)。
+
+### v0.2.6-preview：完整人物编辑菜单
+
+单一 Quest3TriggerUI payload 升级至 4.6.356 完整功能兼容版，保留本地 11 项人物编辑、撤销、场景原始基线和保存开关；仍通过固定 r5 的原事务安装和恢复。详见 [构建与校验说明](patches/quest3-full-4356/README.md)。

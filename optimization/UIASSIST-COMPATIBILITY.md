@@ -1,4 +1,4 @@
-# Quest3TriggerUI 4.6.302 UI Assist compatibility revision
+# Quest3TriggerUI UI Assist 兼容与依赖清单
 
 此修订只替换原 r5 payload 的服装编辑器打开入口，并添加一个能力识别类。原始 r5 其余 3315 个方法经 IL/异常处理比较保持一致，已有浏览器兼容、加载优化、输入修复、Memory/Performance 去重规则保留。独立模拟测试通过；本次未实测所有第三方 UI Assist 版本和所有真实 VR 场景。
 
@@ -55,3 +55,8 @@ UI Assist 主插件通常从 Saves/PluginData/JayJayWon/UIAssist/default.1.uiap 
 | 额外物理功能 | `Skynet.BetterBends.15.var`、`Skynet.OrificeDynamics.30.var` | 源码明确引用的两个独立插件；仅在使用对应功能时需要 |
 
 `Lee.UiMenu.1.var` 是个人 UI Assist 菜单预设及其资源，不是新版本打开 ACE 的必要依赖。使用自定义 Lee 菜单的人仍需合法取得相应预设资源。其他版本 Quest3TriggerUI 的扩展功能可能还有额外依赖，不能将本表视为对所有历史/未来版本的凭空保证。不要把整个个人 VAR 库当作 Quest3TriggerUI 的依赖。
+
+
+## v0.2.6-preview（4.6.356 完整功能版）
+现已同步本地完整人物编辑菜单，并把上述能力检测入口合入同一个打开/刷新方法，不再锁定 UIAP 或 ACE 数字模式。固定 r5 的 HotLoader、BepInEx/Harmony 与四份公共字典继续使用；Memory 桥所需 10 个方法/字段均在锁定 r5 中找到。
+新增可选联动依赖：ToumeiHitsuji.DiviningRod（仅相关快捷操作）；Regguise.Shader_Stocking.3（可选服装材质兼容）。高级服装材质效果还可能需要用户自行取得的 ClothingOil.assetbundle；本次不分发来源未核定的素材。任何人物预设还需要其自身的 VAR 依赖。缺失可选依赖不会被安装器强制下载安装。

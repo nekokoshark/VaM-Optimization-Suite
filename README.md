@@ -4,7 +4,7 @@ Virt-A-Mate Windows x64 优化套件。**仅目标 VaM 1.22.0.13**，实际游�
 
 ## 图形安装器（推荐）
 
-[直接下载 Windows EXE 安装器 v0.2.5-preview](https://github.com/nekokoshark/VaM-Optimization-Suite/releases/download/v0.2.5-preview/VaM-Optimization-Suite-Installer-v0.2.5-preview.exe)（约 61 MB）。可自行选择游戏根目录、VDXR／PSP SteamVR OpenXR／PICO XR／原生 SteamVR OpenVR，以及基础整合、Performance、VRS、OFXR、BC7；自动处理依赖下载、校验和缓存。安装后在游戏根目录生成对应 BAT。详见 [安装器说明](installer/README.md)及 [v0.2.5-preview 更新与完整依赖清单](https://github.com/nekokoshark/VaM-Optimization-Suite/releases/tag/v0.2.5-preview)。
+[直接下载 Windows EXE 安装器 v0.2.6-preview](https://github.com/nekokoshark/VaM-Optimization-Suite/releases/download/v0.2.6-preview/VaM-Optimization-Suite-Installer-v0.2.6-preview.exe)（约 61 MB）。可自行选择游戏根目录、VDXR／PSP SteamVR OpenXR／PICO XR／原生 SteamVR OpenVR，以及基础整合、Performance、VRS、OFXR、BC7；自动处理依赖下载、校验和缓存。安装后在游戏根目录生成对应 BAT。详见 [安装器说明](installer/README.md)及 [v0.2.6-preview 更新与完整依赖清单](https://github.com/nekokoshark/VaM-Optimization-Suite/releases/tag/v0.2.6-preview)。
 
 ## 批处理方案（高级用户）
 
@@ -45,4 +45,4 @@ Virt-A-Mate Windows x64 优化套件。**仅目标 VaM 1.22.0.13**，实际游�
 不含 VaM 本体、私有用户配置、场景内容、个人眼动校准、日志或第三方闭源驱动。源代码与可官方下载依赖均区分来源；用户授权的自定义 EyeVRS 构建与合法 OFXR 构建/对应源码作为 Release 资产，保留许可。请按上游项目许可证使用。
 
 
-**v0.2.5-preview：** [场景原始外观重置、保存开关及通用换头](optimization/SCENE-MEMORY-AND-HEAD.md)，保留完整依赖清单。
+**v0.2.6-preview：** 完整同步 Quest3TriggerUI 4.6.356 的人物编辑菜单（11 项），保留 [场景原始外观重置与换头修复](optimization/SCENE-MEMORY-AND-HEAD.md) 和 [UI Assist 跨版本兼容及依赖清单](optimization/UIASSIST-COMPATIBILITY.md)。
