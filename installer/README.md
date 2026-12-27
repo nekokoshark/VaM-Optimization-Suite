@@ -1,6 +1,6 @@
 # 图形安装器（VaM 1.22.0.13）
 
-下载 [VaM-Optimization-Suite-Installer-v0.2.8-preview.exe](https://github.com/nekokoshark/VaM-Optimization-Suite/releases/download/v0.2.8-preview/VaM-Optimization-Suite-Installer-v0.2.8-preview.exe)（约 71 MB），校验 [v0.2.8-preview Release](https://github.com/nekokoshark/VaM-Optimization-Suite/releases/tag/v0.2.8-preview) 提供的 SHA-256；该页面同时列出完整功能依赖清单。Windows x64、.NET Framework 4.5+。这是未做代码签名的预览版，可从仓库中的 `Installer.cs` 与 `Build-Installer.py` 自行构建。不要关闭系统安全保护。
+下载 [VaM-Optimization-Suite-Installer-v0.2.9-preview.exe](https://github.com/nekokoshark/VaM-Optimization-Suite/releases/download/v0.2.9-preview/VaM-Optimization-Suite-Installer-v0.2.9-preview.exe)（约 71 MB），校验 [v0.2.9-preview Release](https://github.com/nekokoshark/VaM-Optimization-Suite/releases/tag/v0.2.9-preview) 提供的 SHA-256；该页面同时列出完整功能依赖清单。Windows x64、.NET Framework 4.5+。这是未做代码签名的预览版，可从仓库中的 `Installer.cs` 与 `Build-Installer.py` 自行构建。不要关闭系统安全保护。
 
 ## 新界面
 
@@ -40,3 +40,6 @@ python .\installer\Build-Installer.py
 ## 0.2.8 安装事务提速
 
 每次事务写入/恢复仍检查所有 VaM 相关进程是否已退出；进程枚举改为 Windows 原生 Toolhelp 快照，不再反复启动 tasklist.exe。API 异常时拒绝写入，识别 VaM.exe、VaMSteamVR.exe 与 VaMOpenXR.exe，不误拦截相似名称。实际独立测试中单次进程检查中位数约 3281 ms → 44 ms；无大型资源库、关闭预构建缓存的完整核心夹具安装约 7.7 s，恢复约 4.0 s。真实用户的资源扫描、哈希校验、预构建和磁盘写入仍需实际时间，不保证同样的总体倍数。
+## 0.2.9 原生纹理缓存维护
+
+基础优化整合自动安装纹理缓存维护组件；无需手动启动第二个程序。后台原生缓存写入保护默认启用，重复有效缓存继续走原生快速路径。自动预热仅在明确桌面模式、无 VR、输入与原生队列达到空闲条件后处理已记录且完全缺失的缓存；正常 VR 游戏不主动新增压缩任务。原 BC7 预建/转换是可选独立流程，保留现有相关设置，与原生缓存维护使用同一缓存，不同时执行离线转换和游戏内写入。新组件不清理历史缓存，不承诺首次未见纹理或其他引擎原因永远不卡。

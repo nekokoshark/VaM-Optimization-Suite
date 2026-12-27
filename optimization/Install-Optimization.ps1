@@ -280,6 +280,9 @@ if($Action -eq 'Check' -and (Test-Path -LiteralPath $stateFile)){
   if($qsha -ne $lock.quest3Compatibility.sha256){Write-Warning 'Quest3 payload differs from current release; not approved as an install base.'}
   $mpath=Child $root $lock.memoryCompatibility.path; $msha=Sha $mpath
   Write-Output "INSTALLED_MEMORY_SHA256 $msha"
+  $wpath=Child $root $lock.textureCacheWarm.path; $wsha=Sha $wpath
+  Write-Output "INSTALLED_TEXTURE_CACHE_WARM_SHA256 $wsha"
+  if($wsha -ne $lock.textureCacheWarm.sha256){Write-Warning 'Texture cache warm component missing or not current.'}
   if($msha -ne $lock.memoryCompatibility.sha256){Write-Warning 'Memory payload differs from current release; not approved as an install base.'}
   Write-Output "INSTALLED_SUITE_STATUS_PASS (read-only; not an install/restore integrity guarantee)"
   exit 0
@@ -344,6 +347,24 @@ $mentry.Value=$mfix.sha256
 $common[$mrel]=$mfix.sha256
 $am|ConvertTo-Json -Depth 30|Set-Content -LiteralPath (Join-Path $acc 'VaMAcceleration/components.json') -Encoding UTF8
 Write-Output "MEMORY_IDLE_GC_COMPAT_PASS revision=$($mfix.revision); original acceleration archive unchanged."
+# The standalone native-cache observer/repair component uses the same original
+# cache directory. Stage its exact verified artifact as a regular upstream
+# payload entry, so the acceleration transaction owns install/restore.
+$warm=$lock.textureCacheWarm
+$wrel=$warm.path
+if($common.ContainsKey($wrel) -or $am.payload.PSObject.Properties[$wrel] -or @($pm.files|Where-Object{$_.path -eq $wrel}).Count){throw 'Texture cache warm target overlaps an existing component'}
+$wsrc=Child $PSScriptRoot $warm.file
+if((Sha $wsrc) -ne $warm.sha256){throw 'Texture cache warm component hash mismatch'}
+$wdest=Child (Join-Path $acc 'VaMAcceleration/payload') $wrel
+if(Test-Path -LiteralPath $wdest){throw 'Unexpected existing staged warm file'}
+NoReparse (Child $root $wrel) $root
+New-Item -ItemType Directory -Path (Split-Path -Parent $wdest) -Force|Out-Null
+Copy-Item -LiteralPath $wsrc -Destination $wdest
+if((Sha $wdest) -ne $warm.sha256){throw 'Texture cache warm staged hash mismatch'}
+$am.payload|Add-Member -NotePropertyName $wrel -NotePropertyValue $warm.sha256
+$common[$wrel]=$warm.sha256
+$am|ConvertTo-Json -Depth 30|Set-Content -LiteralPath (Join-Path $acc 'VaMAcceleration/components.json') -Encoding UTF8
+Write-Output "TEXTURE_CACHE_WARM_PASS revision=$($warm.revision); original cache path and upstream archive unchanged."
 
 # Upstream Acc installer always prepares caches and may apply its known, hash-matched Naturalis package edits.
 # Default NO BC7; external cache requires an explicit flag.

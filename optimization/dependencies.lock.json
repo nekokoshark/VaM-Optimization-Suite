@@ -258,6 +258,12 @@
       "file": "patches/memory-idle-gc/VaM.Memory.dll",
       "baseSha256": "5533222292db19c8cb0b8a5d8cb66de70e5a6ada31559341ae807a4c8e91b47a",
       "sha256": "5c6722e179ccb9e2912d2c90fc6c758b16bdb5d5b9fb61a33dfd65b0d6e29b62"
+    },
+    "textureCacheWarm": {
+      "revision": "native-cache-warm-0.1.0",
+      "path": "BepInEx/plugins/VaMTextureCache/VaM.TextureCacheWarm.dll",
+      "file": "patches/texture-cache-warm/VaM.TextureCacheWarm.dll",
+      "sha256": "ec1d8f0ecb14cd81b5c21833ba460d36f53d44949dca6875f469d7ff79958376"
     }
   }
 }

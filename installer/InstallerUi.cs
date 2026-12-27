@@ -137,7 +137,7 @@ namespace VaMSuiteInstaller {
     "部件独立存取：从人物预设中分别提取衣物、发型、皮肤或眼部设置；允许组合现有预设，而不是每次都替换整个人物。",
     "收藏坞与编辑器：人物坞人名/拼音搜索、全部/收藏、自定义多分组、名称/修改时间/最近提交排序、后台索引；收藏不自动改写。",
     "浏览器：全局查跨目录和 VAR 路径，默认将添加插件交回原生浏览器。人物预设保存及覆盖默认关闭，允许覆盖时二次确认并备份。",
-    "大库性能：人物格子按可见范围复用，后台索引、可见缩略图分帧处理，默认 96 MiB LRU 缓存；原生大批资源仍可能卡顿。",
+    "大库性能：人物格子按可见范围复用，后台索引、可见缩略图分帧处理，默认 96 MiB LRU 缓存。自动记录纹理请求、保留有效原生缓存、空闲桌面修补已知缺失缓存；正常 VR 不重复预热。",
     "辅助交互：多机位拍照、自动跟随 Windows 默认音频设备、物理降载快捷选项、头发模拟与碰撞调节、包管理器卡顿防护（可配置）。",
     "新旧插件依赖：该版本的内存功能已从 TriggerUI 主体迁出，由 VaM.Memory 承担。本安装器保留 Load r5 的 HotLoader 与 Memory，单一 payload 替换为 4.6.356 完整兼容版，并补齐公开拼音词典；不会再叠装另一套 TriggerUI DLL。"
    ,"完整扩展功能需要另行安装对应插件：UI Assist（含 ACE 的版本）及 AtomStorablesCatalogue、BrowserAssist、AlternateUI、Embody、Timeline.287、LightLinker、vecterror._MorphCollection_.26、GoingGoingGone.15、BetterBends.15、OrificeDynamics.30；其他可选联动见依赖清单。"
@@ -165,7 +165,7 @@ namespace VaMSuiteInstaller {
     "在真实渲染帧之间生成补充画面，目标是改善显示连贯性；不等于游戏 CPU/物理频率翻倍，也可能有运动伪影。",
     "使用开启 VRS 同步的 V068 兼容候选，支持选择 OpenXR 启动路线；原生 OpenVR 不安装 OFXR，避免与其它补帧方案叠加。真实头显组合仍需要验收。"
    },"原项目：github.com/nekokoshark/VaM-OFXR");
-   HelpSection(help,"安装与恢复","目标 VaM 1.22.0.13",new[]{"安装器自动校验内置与官方依赖，创建对应游戏根目录 BAT，不修改全局 OpenXR 运行时设置。若遇文件冲突，默认停止或由用户选择备份替换；恢复按事务哈希执行。"},"版本 0.2.8-preview");
+   HelpSection(help,"安装与恢复","目标 VaM 1.22.0.13",new[]{"安装器自动校验内置与官方依赖，创建对应游戏根目录 BAT，不修改全局 OpenXR 运行时设置。若遇文件冲突，默认停止或由用户选择备份替换；恢复按事务哈希执行。"},"版本 0.2.9-preview");
    resizeHelp();
    // Log page
    logHost=new Panel{Dock=DockStyle.Fill,BackColor=Theme.Page,Visible=false};content.Controls.Add(logHost);
