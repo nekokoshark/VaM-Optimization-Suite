@@ -1,0 +1,232 @@
+--- a/UiAssistPdSearch.cs
++++ b/UiAssistPdSearch.cs
+@@ -111,6 +111,10 @@
+         private static InputField _pdGroupNameInput;
+         private static Text _pdGroupStatus, _pdGroupCurrent;
+         private static string _pdPendingDeleteGroup;
++        private static int _pdGroupDrawerPage;
++        private static string _pdGroupDrawerEditing;
++        private const float PdGroupDrawerW=216f;
++        private const int PdGroupDrawerPageSize=8;
+ 
+         private static bool PdLibraryMode
+         { get { return _pdLibraryOverride.HasValue ? _pdLibraryOverride.Value : Q3UiPolicy.ShowLocalPersonLibrary; } }
+@@ -451,61 +455,117 @@
+         }
+ 
+         private static void ClosePdGroupPanel()
+-        { if(_pdGroupPanel!=null)_pdGroupPanel.SetActive(false);_pdPendingDeleteGroup=null; }
++        {
++            if(_pdGroupNameInput!=null)VrTextInputBridge.Deselect(_pdGroupNameInput);
++            if(_pdGroupPanel!=null)_pdGroupPanel.SetActive(false);
++            _pdPendingDeleteGroup=null;_pdGroupDrawerEditing=null;_pdGroupNameInput=null;
++        }
+ 
+         private static void TogglePdGroupPanel()
+         {
+             if(_pdTab!=0 || _pdDock==null)return;
+             if(_pdGroupEdit){SetPdGroupEdit(false);return;}
+             if(_pdGroupPanel!=null&&_pdGroupPanel.activeSelf){ClosePdGroupPanel();return;}
+-            EnsurePdGroupPanel(); PaintPdGroupPanel();
++            EnsurePdGroupPanel();
++            // Bring selected group into view; keep existing person index and favorite order.
++            PersonPresetMetadata metadata=GetPdPersonMetadata();
++            string[] groups=metadata==null?new string[0]:metadata.Groups();
++            for(int i=0;i<groups.Length;i++)
++                if(string.Equals(groups[i],_pdGroup,StringComparison.OrdinalIgnoreCase))
++                   _pdGroupDrawerPage=i/PdGroupDrawerPageSize;
+             _pdGroupPanel.transform.SetAsLastSibling();_pdGroupPanel.SetActive(true);
++            PaintPdGroupPanel();
+         }
+ 
+         private static void AddPdGroupButton(RectTransform panel,string label,float x,float y,float w,Action action)
+         {
+-            RectTransform rect=PdActionRect("PdGroup "+label,panel,x,y,w,30f);
+-            Image image=rect.gameObject.AddComponent<Image>();image.color=new Color(.16f,.25f,.32f,1f);
++            PdDrawerButton(panel,label,x,y,w,new Color(.16f,.25f,.32f,1f),action);
++        }
++
++        private static void PdDrawerButton(RectTransform panel,string label,float x,float y,float w,Color color,Action action)
++        {
++            RectTransform rect=PdActionRect("PdGroup "+label,panel,x,y,w,FavTagRowH);
++            Image image=rect.gameObject.AddComponent<Image>();image.color=color;image.raycastTarget=true;
+             Button button=rect.gameObject.AddComponent<Button>();button.targetGraphic=image;
+             button.transition=Selectable.Transition.None;
+             button.onClick.AddListener(delegate {
+                 if(Quest3TriggerUIPlugin.ClothingDragActive||Time.unscaledTime<_favoriteClickAfter)return;
+                 action();VrHaptics.Press();
+             });
+-            PdActionText("Label",rect,0,0,w,30,14,label).alignment=TextAnchor.MiddleCenter;
++            Text text=PdActionText("Label",rect,2,0,w-4,FavTagRowH,14,label);
++            text.alignment=TextAnchor.MiddleCenter;text.raycastTarget=false;
+         }
+ 
+         private static void EnsurePdGroupPanel()
+         {
+             if(_pdGroupPanel!=null)return;
+-            RectTransform panel=PdActionRect("PdGroupPanel",_pdDock,PdStripW+FavTagGap+8,FavPad,318,212);
+-            _pdGroupPanel=panel.gameObject; _pdGroupPanel.AddComponent<PdDockTag>();
++            // Sibling-style drawer outside the preset dock's left edge; never covers thumbnail grid.
++            RectTransform panel=PdActionRect("PdGroupPanel",_pdDock,-PdGroupDrawerW-FavTagGap,FavPad,PdGroupDrawerW,64f);
++            _pdGroupPanel=panel.gameObject;_pdGroupPanel.AddComponent<PdDockTag>();
+             Image bg=panel.gameObject.AddComponent<Image>();bg.color=new Color(.08f,.11f,.15f,.99f);
+             bg.raycastTarget=true;
+-            // Consume panel background taps instead of passing to person cells.
+             panel.gameObject.AddComponent<Button>().transition=Selectable.Transition.None;
+-            _pdGroupCurrent=PdActionText("Current",panel,8,8,230,26,15,"");
+-            AddPdGroupButton(panel,"关闭",242,6,68,ClosePdGroupPanel);
+-            AddPdGroupButton(panel,"上一组",8,36,90,delegate{CyclePdGroup(-1);});
+-            AddPdGroupButton(panel,"所有组",106,36,96,delegate{SetPdGroup("");});
+-            AddPdGroupButton(panel,"下一组",210,36,100,delegate{CyclePdGroup(1);});
+-            _pdGroupNameInput=MakePdInput(panel,"GroupName",new Vector2(8,-74),
+-                new Vector2(302,28),"新建/重命名输入组名",60);
+-            AddPdGroupButton(panel,"新建",8,108,90,CreatePdGroup);
+-            AddPdGroupButton(panel,"重命名",106,108,96,RenamePdGroup);
+-            AddPdGroupButton(panel,"删除组",210,108,100,DeletePdGroup);
+-            AddPdGroupButton(panel,"编辑本组成员",8,144,302,delegate{SetPdGroupEdit(true);});
+-            _pdGroupStatus=PdActionText("Status",panel,8,178,302,28,13,"");
+-            foreach(Transform t in panel.GetComponentsInChildren<Transform>(true))
+-                t.gameObject.layer=_pdDock.gameObject.layer;
+             _pdGroupPanel.SetActive(false);
+         }
+ 
+         private static void PaintPdGroupPanel()
+         {
+-            if(_pdGroupCurrent!=null)_pdGroupCurrent.text=string.IsNullOrEmpty(_pdGroup)?"所有分组":"分组："+_pdGroup;
+-            if(_pdGroupStatus!=null)_pdGroupStatus.text="分组不修改收藏或人物文件。";
+             PaintPdSearchControls();
++            if(_pdGroupPanel==null||!_pdGroupPanel.activeSelf)return;
++            RectTransform panel=(RectTransform)_pdGroupPanel.transform;
++            if(_pdGroupNameInput!=null)VrTextInputBridge.Deselect(_pdGroupNameInput);
++            // Disable old raycasts immediately; Unity Destroy is deferred.
++            for(int i=panel.childCount-1;i>=0;i--){GameObject old=panel.GetChild(i).gameObject;old.SetActive(false);UnityEngine.Object.Destroy(old);}
++            _pdGroupNameInput=null;_pdGroupStatus=null;_pdGroupCurrent=null;
++            PersonPresetMetadata metadata=GetPdPersonMetadata();
++            string[] groups=metadata==null?new string[0]:metadata.Groups();
++            int pages=Math.Max(1,(groups.Length+PdGroupDrawerPageSize-1)/PdGroupDrawerPageSize);
++            _pdGroupDrawerPage=Math.Max(0,Math.Min(_pdGroupDrawerPage,pages-1));
++            float y=4f;
++            _pdGroupCurrent=PdActionText("Current",panel,6,y,PdGroupDrawerW-44,TagCaptionH,14,"人物分组");
++            _pdGroupCurrent.raycastTarget=false;
++            PdDrawerButton(panel,"×",PdGroupDrawerW-FavTagRowH-4,y,FavTagRowH,new Color(.30f,.14f,.14f,1f),ClosePdGroupPanel);
++            y+=FavTagRowH+FavTagGap;
++            Color all=string.IsNullOrEmpty(_pdGroup)?new Color(.10f,.40f,.44f,1f):new Color(.16f,.22f,.30f,1f);
++            PdDrawerButton(panel,"全部分组",4,y,PdGroupDrawerW-8,all,delegate{_pdGroupDrawerEditing=null;SetPdGroup("");});
++            y+=FavTagRowH+FavTagGap;
++            int start=_pdGroupDrawerPage*PdGroupDrawerPageSize;
++            int end=Math.Min(start+PdGroupDrawerPageSize,groups.Length);
++            for(int i=start;i<end;i++){
++                string group=groups[i];bool selected=string.Equals(group,_pdGroup,StringComparison.OrdinalIgnoreCase);
++                Color card=selected?new Color(.10f,.40f,.44f,1f):new Color(.16f,.22f,.30f,1f);
++                if(string.Equals(group,_pdGroupDrawerEditing,StringComparison.OrdinalIgnoreCase)){
++                    _pdGroupNameInput=MakePdInput(panel,"PdGroupRename",new Vector2(4,-y),new Vector2(PdGroupDrawerW-84,FavTagRowH),"分组名称",60);
++                    _pdGroupNameInput.text=group;
++                    PdDrawerButton(panel,"✓",PdGroupDrawerW-76,y,34,new Color(.12f,.42f,.24f,1f),CommitPdDrawerRename);
++                    PdDrawerButton(panel,"×",PdGroupDrawerW-38,y,34,new Color(.30f,.14f,.14f,1f),delegate{_pdGroupDrawerEditing=null;PaintPdGroupPanel();});
++                    _pdGroupNameInput.ActivateInputField();VrTextInputBridge.Select(_pdGroupNameInput);
++                }else{
++                    // Three disjoint hit regions: selection, name/rename, delete. No nested Button.
++                    PdDrawerButton(panel,selected?"●":"○",4,y,36,card,delegate{_pdGroupDrawerEditing=null;SetPdGroup(group);});
++                    PdDrawerButton(panel,group,42,y,PdGroupDrawerW-84,card,delegate{_pdGroupDrawerEditing=group;PaintPdGroupPanel();});
++                    PdDrawerButton(panel,"×",PdGroupDrawerW-38,y,34,new Color(.30f,.14f,.14f,1f),delegate{DeletePdDrawerGroup(group);});
++                }
++                y+=FavTagRowH+FavTagGap;
++            }
++            if(pages>1){
++                PdDrawerButton(panel,"‹",4,y,48,new Color(.11f,.38f,.48f,1f),delegate{_pdGroupDrawerEditing=null;_pdGroupDrawerPage--;PaintPdGroupPanel();});
++                Text page=PdActionText("Page",panel,56,y,PdGroupDrawerW-112,FavTagRowH,14,(_pdGroupDrawerPage+1)+"/"+pages);
++                page.alignment=TextAnchor.MiddleCenter;page.raycastTarget=false;
++                PdDrawerButton(panel,"›",PdGroupDrawerW-52,y,48,new Color(.11f,.38f,.48f,1f),delegate{_pdGroupDrawerEditing=null;_pdGroupDrawerPage++;PaintPdGroupPanel();});
++                y+=FavTagRowH+FavTagGap;
++            }
++            if(!string.IsNullOrEmpty(_pdGroup)){
++                PdDrawerButton(panel,"编辑分组成员",4,y,PdGroupDrawerW-8,new Color(.16f,.25f,.32f,1f),delegate{SetPdGroupEdit(true);});
++                y+=FavTagRowH+FavTagGap;
++            }
++            // New group is always at the bottom and opens its inline name editor immediately.
++            PdDrawerButton(panel,"＋",4,y,PdGroupDrawerW-8,new Color(.13f,.30f,.20f,1f),CreatePdDrawerGroup);
++            y+=FavTagRowH+FavTagGap;
++            _pdGroupStatus=PdActionText("Status",panel,4,y,PdGroupDrawerW-8,28,12,"○ 选择　名称：重命名");
++            _pdGroupStatus.raycastTarget=false;
++            panel.sizeDelta=new Vector2(PdGroupDrawerW,y+30f);
++            foreach(Transform t in panel.GetComponentsInChildren<Transform>(true))t.gameObject.layer=_pdDock.gameObject.layer;
+         }
+ 
+         private static void SetPdGroup(string group)
+@@ -514,6 +574,49 @@
+             _pdGroup=metadata!=null&&metadata.HasGroup(group)?group:"";
+             _pdPendingDeleteGroup=null;
+             InvalidatePdSearchView();PaintPdGroupPanel();
++        }
++
++        private static void CreatePdDrawerGroup()
++        {
++            try{
++                PersonPresetMetadata metadata=GetPdPersonMetadata();if(metadata==null)return;
++                string name="新建分组";int n=2;
++                while(metadata.HasGroup(name))name="新建分组 "+n++;
++                string created=metadata.CreateGroup(name);
++                _pdGroupDrawerPage=(metadata.Groups().Length-1)/PdGroupDrawerPageSize;
++                _pdGroupDrawerEditing=created;SetPdGroup(created);
++            }catch(Exception ex){PdGroupFeedback("新建失败："+ex.Message);}
++        }
++
++        private static void CommitPdDrawerRename()
++        {
++            if(string.IsNullOrEmpty(_pdGroupDrawerEditing)||_pdGroupNameInput==null)return;
++            try{
++                PersonPresetMetadata metadata=GetPdPersonMetadata();if(metadata==null)return;
++                string old=_pdGroupDrawerEditing;string name=metadata.RenameGroup(old,_pdGroupNameInput.text);
++                _pdGroupDrawerEditing=null;
++                if(string.Equals(old,_pdGroup,StringComparison.OrdinalIgnoreCase))SetPdGroup(name);
++                else PaintPdGroupPanel();
++            }catch(Exception ex){PdGroupFeedback("重命名失败："+ex.Message);}
++        }
++
++        private static void DeletePdDrawerGroup(string group)
++        {
++            try{
++                PersonPresetMetadata metadata=GetPdPersonMetadata();if(metadata==null||!metadata.HasGroup(group))return;
++                metadata.DeleteGroup(group);_pdGroupDrawerEditing=null;
++                // Delete only metadata group membership. No favorite/preset path writes.
++                if(string.Equals(group,_pdGroup,StringComparison.OrdinalIgnoreCase))SetPdGroup("");
++                else PaintPdGroupPanel();
++            }catch(Exception ex){PdGroupFeedback("删除分组失败："+ex.Message);}
++        }
++
++        private static bool PointerOverPdGroupDrawer(bool right)
++        {
++            if(_pdGroupPanel==null||!_pdGroupPanel.activeInHierarchy)return false;
++            GameObject t=VrPointerPresentation.CurrentLookTarget(right);
++            if(t!=null&&t.transform.IsChildOf(_pdGroupPanel.transform))return true;
++            Vector2 p;return PointerOnRect((RectTransform)_pdGroupPanel.transform,out p);
+         }
+ 
+         private static void CyclePdGroup(int amount)
+--- a/UiAssistPresetDock.cs
++++ b/UiAssistPresetDock.cs
+@@ -888,6 +888,7 @@
+             if (_pdUserHidden == hidden) return;
+             _pdUserHidden = hidden;
+             if (!hidden) return;
++            ClosePdGroupPanel();
+             // Fold away live interactions so nothing lingers off-screen.
+             ClearPdReorder();
+             HidePdPersonActions();
+@@ -1123,7 +1124,7 @@
+             // dock plane so a stale look target cannot turn a reorder into
+             // a removal (same fallback as the favorites bar).
+             Vector2 p;
+-            return PointerOnRect(_pdDock, out p);
++            return PointerOverPdGroupDrawer(right) || PointerOnRect(_pdDock, out p);
+         }
+ 
+         // Drag-to-file entry for the preset browser: the tab row under the
+@@ -1136,6 +1137,7 @@
+             if (_wardrobe != null && _wardrobe.DropAt(right)) return 2;
+             if (_pdDock == null || !_pdDock.gameObject.activeSelf)
+                 return -1;
++            if(PointerOverPdGroupDrawer(right))return -1;
+             int tab = PresetDockTabUnderPointer(right);
+             if (tab >= 0) return tab;
+             return PointerOverPresetDock(right) ? _pdTab : -1;

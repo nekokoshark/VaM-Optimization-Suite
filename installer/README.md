@@ -1,6 +1,6 @@
 # 图形安装器（VaM 1.22.0.13）
 
-下载 [VaM-Optimization-Suite-Installer-v0.2.9-preview.exe](https://github.com/nekokoshark/VaM-Optimization-Suite/releases/download/v0.2.9-preview/VaM-Optimization-Suite-Installer-v0.2.9-preview.exe)（约 71 MB），校验 [v0.2.9-preview Release](https://github.com/nekokoshark/VaM-Optimization-Suite/releases/tag/v0.2.9-preview) 提供的 SHA-256；该页面同时列出完整功能依赖清单。Windows x64、.NET Framework 4.5+。这是未做代码签名的预览版，可从仓库中的 `Installer.cs` 与 `Build-Installer.py` 自行构建。不要关闭系统安全保护。
+下载 [VaM-Optimization-Suite-Installer-v0.2.10-preview.exe](https://github.com/nekokoshark/VaM-Optimization-Suite/releases/download/v0.2.10-preview/VaM-Optimization-Suite-Installer-v0.2.10-preview.exe)（约 71 MB），校验 [v0.2.10-preview Release](https://github.com/nekokoshark/VaM-Optimization-Suite/releases/tag/v0.2.10-preview) 提供的 SHA-256；该页面同时列出完整功能依赖清单。Windows x64、.NET Framework 4.5+。这是未做代码签名的预览版，可从仓库中的 `Installer.cs` 与 `Build-Installer.py` 自行构建。不要关闭系统安全保护。
 
 ## 新界面
 
@@ -43,3 +43,7 @@ python .\installer\Build-Installer.py
 ## 0.2.9 原生纹理缓存维护
 
 基础优化整合自动安装纹理缓存维护组件；无需手动启动第二个程序。后台原生缓存写入保护默认启用，重复有效缓存继续走原生快速路径。自动预热仅在明确桌面模式、无 VR、输入与原生队列达到空闲条件后处理已记录且完全缺失的缓存；正常 VR 游戏不主动新增压缩任务。原 BC7 预建/转换是可选独立流程，保留现有相关设置，与原生缓存维护使用同一缓存，不同时执行离线转换和游戏内写入。新组件不清理历史缓存，不承诺首次未见纹理或其他引擎原因永远不卡。
+
+## 0.2.10 人物收藏分组卡片
+
+只更新人物预设收藏分组的左侧卡片交互，选择区切换组、名称重命名、小叉删组、底部加号新增。原收藏、预设文件、组数据格式和 v0.2.9 的其他安装内容保持。升级请先正常退出 VaM，按原事务执行恢复，再安装新版。
