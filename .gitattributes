@@ -1,0 +1,4 @@
+# Preserve exact locked upstream-overlay bytes across Windows checkouts.
+optimization/patches/upstream-installer/*.py -text
+optimization/patches/upstream-installer/*.ps1 -text
+optimization/patches/upstream-installer/*.sha256 text eol=lf

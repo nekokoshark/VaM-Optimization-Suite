@@ -1,0 +1,739 @@
+--- a/BrowserAssistScanAccel.cs
++++ b/BrowserAssistScanAccel.cs
+@@ -2533,2 +2533,7 @@
+                 }
++                // Only one complete native replay per frame, rather than a
++                // batch of every newly visible selector in one UI frame.
++                // Hidden panels remain pending. A single native call may
++                // still be expensive; do not split its internal mutation.
++                return;
+             }
+--- a/PinyinEngine.cs
++++ b/PinyinEngine.cs
+@@ -1104,2 +1104,22 @@
+         // returns early when no target is selected).
++        // Side-effect-free local dictionary lookup: never sends searches to cloud
++        // and never changes IME composition or learning state.
++        internal static string[] LocalSearchWords(string query)
++        {
++            if (string.IsNullOrEmpty(query)) return new string[0];
++            if (!EnsureLoaded()) return new string[0];
++            EnsureOptionalTables();
++            lock (_stateGate)
++            {
++                string[] full = null, initial = null;
++                if (_full != null) _full.TryGetValue(query, out full);
++                if (_initials != null) _initials.TryGetValue(query, out initial);
++                if (full == null) return initial ?? new string[0];
++                if (initial == null) return full;
++                List<string> words = new List<string>(full);
++                words.AddRange(initial);
++                return words.ToArray();
++            }
++        }
++
+         internal static void IdleTick()
+--- a/UiAssistClothingPresets.cs
++++ b/UiAssistClothingPresets.cs
+@@ -317,2 +317,4 @@
+         {
++            if (_pdTab == 0 && !Q3UiPolicy.EnablePersonPresetSave)
++            { Log("已禁用人物预设保存。可在 [PresetDock] EnablePersonPresetSave 中开启。"); return; }
+             if (_pdTab == 2 && _wardrobe != null && _wardrobe.Single) { _wardrobe.SaveWorn(); return; }
+@@ -365,3 +367,3 @@
+             }
+-            catch (Exception e) { _presetBrowsing = false; _pdPicking = false; Error(e); }
++            catch (Exception e) { _presetBrowsing = false; _pdPicking = false; ExitPdSaveSession(); Error(e); }
+         }
+--- a/UiAssistDockReuse.cs
++++ b/UiAssistDockReuse.cs
+@@ -474,5 +474,9 @@
+             tag.Thumb.color = cached != null ? Color.white : new Color(0.25f, 0.25f, 0.3f, 1f);
+-            if (known && _pdThumbStamp.ContainsKey(tag.Path)) return;
+             if (!DockCellVisible(tag.transform.GetSiblingIndex(),
+                 PdCellH, _pdScrollY, PdGridH)) return;
++            if (known && _pdThumbStamp.ContainsKey(tag.Path))
++            {
++                TouchPdThumb(tag.Path);
++                return;
++            }
+             if (_pdThumbQueued.Add(tag)) _pdThumbQueue.Enqueue(tag);
+@@ -482,4 +486,4 @@
+         {
+-            // Unity texture upload stays on the main thread. At most two
+-            // files per frame, stop after ~2ms; a single decode is indivisible.
++            // Unity texture upload stays on the main thread, one visible
++            // image per frame. Stale request scanning has a 2ms budget.
+             // Keep thumbnail decodes out of the character's decode/upload peak.
+@@ -489,4 +493,7 @@
+             long started = System.Diagnostics.Stopwatch.GetTimestamp();
+-            int work = 0;
+-            while (_pdThumbQueue.Count > 0 && work < 2)
++            int checkedRequests = 0;
++            // Under rapid scroll old work can still be in the queue. Drop
++            // it, rather than decoding thousands of invisible thumbnails.
++            // At most ONE indivisible Unity LoadImage/upload per frame.
++            while (_pdThumbQueue.Count > 0 && checkedRequests < 32)
+             {
+@@ -494,5 +501,10 @@
+                 _pdThumbQueued.Remove(tag);
+-                work++;
+-                if (tag == null || !_pdKeptCells.Contains(tag)) continue;
+-                LoadPdThumb(tag);
++                checkedRequests++;
++                if (tag != null && _pdKeptCells.Contains(tag) &&
++                    tag.gameObject.activeSelf && DockCellVisible(tag.transform.GetSiblingIndex(),
++                        PdCellH, _pdScrollY, PdGridH))
++                {
++                    LoadPdThumb(tag);
++                    break;
++                }
+                 if ((System.Diagnostics.Stopwatch.GetTimestamp() - started) * 1000.0 /
+@@ -500,2 +512,9 @@
+             }
++            // Every visible tick after an adopted-cache or ordinary stamp
++            // mutation, budget work itself is bounded and throttled.
++            if (Time.unscaledTime >= _pdThumbTrimAt)
++            {
++                _pdThumbTrimAt = Time.unscaledTime + 0.25f;
++                TrimPdThumbCache();
++            }
+         }
+--- a/UiAssistDockSave.cs
++++ b/UiAssistDockSave.cs
+@@ -64,2 +64,4 @@
+             if (!_pdSaveBrowsing || tag == null || cell == null) return false;
++            if (!Q3UiPolicy.AllowPresetOverwrite)
++            { Log("已禁止覆盖现有预设；请在保存浏览器输入新名称。"); return true; }
+             TogglePdSaveOverlay(tag, cell);
+@@ -170,3 +172,6 @@
+             _pdSaveTag = null;
+-            if (tag == null) return;
++            if (tag == null || !Q3UiPolicy.AllowPresetOverwrite ||
++                (_pdTab == 0 && !Q3UiPolicy.EnablePersonPresetSave)) return;
++            try { Q3UiPolicy.BackupPreset(tag.Path); }
++            catch (Exception ex) { Log("备份失败，未覆盖：" + ex.Message); return; }
+             SuperController sc = SuperController.singleton;
+--- a/UiAssistFavoriteReorder.cs
++++ b/UiAssistFavoriteReorder.cs
+@@ -222,2 +222,3 @@
+             ClearPdReorder();
++            if (PdSearchViewActive) return;
+             if (!source.FromPresetDock ||
+@@ -244,2 +245,4 @@
+             List<string> slots = _pdSlots[_pdTab];
++            if (PdSearchViewActive)
++                return BuildPdSearchView(slots);
+             if (!ReferenceEquals(slots, _pdDragList) || _pdDropIndex < 0)
+@@ -257,2 +260,3 @@
+         {
++            if (PdSearchViewActive) return -1;
+             List<string> slots = _pdSlots[_pdTab];
+--- /dev/null
++++ b/UiAssistPdSearch.cs
+@@ -0,0 +1,257 @@
++using System;
++using System.Collections.Generic;
++using System.IO;
++using BepInEx;
++using UnityEngine;
++using UnityEngine.UI;
++
++namespace Quest3TriggerUI
++{
++    internal static class Q3UiPolicy
++    {
++        private static readonly Dictionary<string, BepInEx.Configuration.ConfigEntry<bool>> _flags =
++            new Dictionary<string, BepInEx.Configuration.ConfigEntry<bool>>();
++        private static Quest3TriggerUIPlugin _configOwner;
++        private static bool ReadFlag(string section, string key, bool defaultValue, string description)
++        {
++            Quest3TriggerUIPlugin plugin = Quest3TriggerUIPlugin.Instance;
++            if (plugin == null) return defaultValue;
++            if (!ReferenceEquals(plugin, _configOwner)) { _configOwner = plugin; _flags.Clear(); }
++            string name = section + "." + key;
++            BepInEx.Configuration.ConfigEntry<bool> entry;
++            if (!_flags.TryGetValue(name, out entry))
++            {
++                entry = plugin.Config.Bind(section, key, defaultValue, description);
++                _flags[name] = entry;
++            }
++            return entry.Value;
++        }
++
++        internal static bool TakeoverPluginDialogs
++        {
++            get { return ReadFlag("Browser", "TakeoverPluginDialogs", false,
++                "Use Q3 for plugin file selection. Default false keeps native VAR/CSLIST navigation."); }
++        }
++        internal static bool TakeoverOtherDialogs
++        {
++            get { return ReadFlag("Browser", "TakeoverOtherDialogs", true,
++                "Use Q3 for other native file dialogs when TakeoverNative is on."); }
++        }
++        internal static bool EnablePersonPresetSave
++        {
++            get { return ReadFlag("PresetDock", "EnablePersonPresetSave", false,
++                "Allow saving person presets from the Q3 dock; default off protects existing models."); }
++        }
++        internal static bool AllowPresetOverwrite
++        {
++            get { return ReadFlag("PresetDock", "AllowPresetOverwrite", false,
++                "Allow explicitly confirmed preset overwrites; backs up original VAP/JPG first. Default off."); }
++        }
++        internal static bool ShowLocalPersonLibrary
++        {
++            get { return ReadFlag("PresetDock", "ShowLocalPersonLibrary", true,
++                "Show current local person presets alongside favorites (only in the All view; never changes favorite order)."); }
++        }
++
++        internal static bool Matches(string text, string search, string[] words)
++        {
++            if (string.IsNullOrEmpty(search)) return true;
++            if (string.IsNullOrEmpty(text)) return false;
++            if (text.IndexOf(search, StringComparison.OrdinalIgnoreCase) >= 0) return true;
++            if (words != null)
++                foreach (string word in words)
++                    if (!string.IsNullOrEmpty(word) && text.IndexOf(word, StringComparison.Ordinal) >= 0)
++                        return true;
++            return false;
++        }
++
++        internal static void BackupPreset(string path)
++        {
++            if (string.IsNullOrEmpty(path) || MVR.FileManagement.FileManager.IsPackagePath(path))
++                throw new InvalidOperationException("VAR package is read-only.");
++            string root = Path.GetFullPath(Paths.GameRootPath).TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
++            string full = Path.GetFullPath(Path.IsPathRooted(path) ? path : Path.Combine(root, path));
++            if (!full.StartsWith(root + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase) ||
++                !full.EndsWith(".vap", StringComparison.OrdinalIgnoreCase) || !File.Exists(full))
++                throw new InvalidOperationException("Not an existing local VAP.");
++            string backupDir = Path.Combine(Paths.ConfigPath, "Quest3TriggerUI.preset-backups");
++            Directory.CreateDirectory(backupDir);
++            string stamp = DateTime.UtcNow.ToString("yyyyMMdd-HHmmss-ffff") + "-" + Guid.NewGuid().ToString("N").Substring(0, 8);
++            string backup = Path.Combine(backupDir, stamp + "-" + Path.GetFileName(full));
++            File.Copy(full, backup, false);
++            string jpg = Path.ChangeExtension(full, ".jpg");
++            if (File.Exists(jpg)) File.Copy(jpg, Path.ChangeExtension(backup, ".jpg"), false);
++        }
++    }
++
++    internal static partial class UiAssistHudLink
++    {
++        private static string _pdSearchQuery = "";
++        private static int _pdSearchSort;
++        private static bool? _pdLibraryOverride;
++        private static string _pdScannedRoot;
++        private static float _pdNextLibraryCheck;
++        private static readonly List<string> _pdLocalLibrary = new List<string>();
++        private static readonly Dictionary<string, DateTime> _pdLibraryTimes =
++            new Dictionary<string, DateTime>(StringComparer.OrdinalIgnoreCase);
++        private static bool PdLibraryMode
++        { get { return _pdLibraryOverride.HasValue ? _pdLibraryOverride.Value : Q3UiPolicy.ShowLocalPersonLibrary; } }
++        private static bool PdSearchViewActive
++        { get { return _pdTab == 0 && (PdLibraryMode || _pdSearchSort != 0 || _pdSearchQuery.Length > 0); } }
++
++        private static void CreatePdSearchRow(float y)
++        {
++            GameObject row = new GameObject("PdSearch", typeof(RectTransform));
++            RectTransform rect = (RectTransform)row.transform;
++            rect.SetParent(_pdTabStrip, false);
++            rect.anchorMin = rect.anchorMax = rect.pivot = new Vector2(0f, 1f);
++            rect.anchoredPosition = new Vector2(0f, -y);
++            rect.sizeDelta = new Vector2(PdStripW, FavTagRowH);
++            Image bg = row.AddComponent<Image>(); bg.color = new Color(.16f, .17f, .22f, 1f);
++            row.AddComponent<PdDockTag>();
++            Text text = new GameObject("Text", typeof(RectTransform)).AddComponent<Text>();
++            text.rectTransform.SetParent(rect, false);
++            text.rectTransform.anchorMin = Vector2.zero; text.rectTransform.anchorMax = Vector2.one;
++            text.rectTransform.offsetMin = new Vector2(4f, 0f); text.rectTransform.offsetMax = new Vector2(-4f, 0f);
++            text.font = Resources.GetBuiltinResource<Font>("Arial.ttf");
++            text.fontSize = 14; text.color = Color.white; text.alignment = TextAnchor.MiddleLeft;
++            text.raycastTarget = false;
++            Text hint = new GameObject("Placeholder", typeof(RectTransform)).AddComponent<Text>();
++            hint.rectTransform.SetParent(rect, false);
++            hint.rectTransform.anchorMin = Vector2.zero; hint.rectTransform.anchorMax = Vector2.one;
++            hint.rectTransform.offsetMin = new Vector2(4f, 0f); hint.rectTransform.offsetMax = new Vector2(-4f, 0f);
++            hint.font = text.font; hint.fontSize = 12; hint.color = Color.gray; hint.text = "人名/拼音";
++            hint.raycastTarget = false;
++            InputField input = row.AddComponent<InputField>();
++            input.targetGraphic = bg; input.textComponent = text; input.placeholder = hint;
++            input.lineType = InputField.LineType.SingleLine; input.characterLimit = 100;
++            input.text = _pdSearchQuery;
++            input.onValueChanged.AddListener(delegate(string value)
++            {
++                _pdSearchQuery = (value ?? "").Trim().ToLowerInvariant();
++                if (_pdTab == 0) InvalidatePdSearchView();
++            });
++        }
++
++        private static void TogglePdLibraryMode()
++        {
++            if (_pdTab != 0) return;
++            _pdLibraryOverride = !PdLibraryMode;
++            RefreshPdLibraryNow();
++            Log(PdLibraryMode ? "人物：全部本地预设+收藏" : "人物：仅手工收藏");
++        }
++
++        private static void CyclePdSearchSort()
++        {
++            if (_pdTab != 0) return;
++            _pdSearchSort = (_pdSearchSort + 1) % 4;
++            InvalidatePdSearchView();
++            Log("人物排序：" + new[] { "收藏顺序", "名称 A-Z", "名称 Z-A", "最近修改" }[_pdSearchSort]);
++        }
++
++        private static void RefreshPdLibraryNow()
++        {
++            _pdNextLibraryCheck = 0f;
++            if (_pdTab == 0) { TickPdLibrary(); InvalidatePdSearchView(); }
++        }
++
++        private static void InvalidatePdSearchView()
++        {
++            ClearPdReorder();
++            HidePdPersonActions();
++            _pdScrollY = 0f;
++            _pdParkedFresh[0] = false;
++            _pdPreviewDirty = true;
++        }
++
++        private static void TickPdLibrary()
++        {
++            if (!PdLibraryMode || _pdPicking || _pdSaveBrowsing ||
++                Quest3TriggerUIPlugin.ClothingDragActive || Time.unscaledTime < _pdNextLibraryCheck)
++                return;
++            _pdNextLibraryCheck = Time.unscaledTime + 10f;
++            try
++            {
++                string root = Path.GetFullPath(Paths.GameRootPath).TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
++                string dir = Path.GetFullPath(Path.Combine(root, PluginPaths.AppearancePresetDir));
++                if (!dir.StartsWith(root + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase) || !Directory.Exists(dir)) return;
++                List<string> next = new List<string>();
++                var times = new Dictionary<string, DateTime>(StringComparer.OrdinalIgnoreCase);
++                var todo = new Stack<string>(); todo.Push(dir);
++                while (todo.Count > 0)
++                {
++                    string here = todo.Pop();
++                    foreach (string f in Directory.GetFiles(here, "*.vap", SearchOption.TopDirectoryOnly))
++                    {
++                        if (Path.GetFileName(f).Equals("Preset_Base_CFusionerCache.vap", StringComparison.OrdinalIgnoreCase)) continue;
++                        string relative = f.Substring(root.Length + 1).Replace('\\', '/');
++                        next.Add(relative);
++                        times[relative] = File.GetLastWriteTimeUtc(f);
++                    }
++                    foreach (string d in Directory.GetDirectories(here))
++                        if ((File.GetAttributes(d) & FileAttributes.ReparsePoint) == 0) todo.Push(d);
++                }
++                next.Sort(StringComparer.OrdinalIgnoreCase);
++                string scannedRoot = dir.Substring(root.Length + 1).Replace('\\', '/').TrimEnd('/') + "/";
++                bool changed = scannedRoot != _pdScannedRoot || next.Count != _pdLocalLibrary.Count;
++                if (!changed)
++                    for (int i = 0; i < next.Count; i++)
++                        if (next[i] != _pdLocalLibrary[i] || (_pdSearchSort == 3 &&
++                            (!_pdLibraryTimes.ContainsKey(next[i]) || times[next[i]] != _pdLibraryTimes[next[i]])))
++                        { changed = true; break; }
++                if (!changed) return;
++                _pdScannedRoot = scannedRoot;
++                _pdLocalLibrary.Clear(); _pdLocalLibrary.AddRange(next);
++                _pdLibraryTimes.Clear(); foreach (var pair in times) _pdLibraryTimes[pair.Key] = pair.Value;
++                _pdParkedFresh[0] = false;
++                _pdPreviewDirty = true; // keep scroll position on automatic refresh
++            }
++            catch (Exception ex) { Log("人物库刷新失败，保留现有显示：" + ex.Message); }
++        }
++
++        private static List<string> BuildPdSearchView(List<string> manual)
++        {
++            var view = new List<string>();
++            var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
++            string query = _pdSearchQuery;
++            string[] words = PinyinEngine.LocalSearchWords(query);
++            foreach (string path in manual)
++            {
++                // Missing local files disappear from the all-library view;
++                // persisted favorite references remain untouched, including
++                // entries under unavailable package/library roots.
++                if (PdLibraryMode && _pdScannedRoot != null &&
++                    path.StartsWith(_pdScannedRoot, StringComparison.OrdinalIgnoreCase) &&
++                    !_pdLibraryTimes.ContainsKey(path)) continue;
++                if (seen.Add(path) && (Q3UiPolicy.Matches(path, query, words) ||
++                    Q3UiPolicy.Matches(PdAliasName(0, path), query, words))) view.Add(path);
++            }
++            if (PdLibraryMode)
++                foreach (string path in _pdLocalLibrary)
++                    if (seen.Add(path) && (Q3UiPolicy.Matches(path, query, words) ||
++                        Q3UiPolicy.Matches(PdAliasName(0, path), query, words))) view.Add(path);
++            if (_pdSearchSort == 1 || _pdSearchSort == 2)
++                view.Sort(delegate(string a, string b)
++                {
++                    int result = StringComparer.OrdinalIgnoreCase.Compare(PdAliasName(0, a), PdAliasName(0, b));
++                    return _pdSearchSort == 1 ? result : -result;
++                });
++            else if (_pdSearchSort == 3)
++            {
++                var dates = new Dictionary<string, DateTime>(StringComparer.OrdinalIgnoreCase);
++                foreach (string path in view)
++                {
++                    DateTime dt;
++                    if (!_pdLibraryTimes.TryGetValue(path, out dt))
++                    {
++                        try { dt = MVR.FileManagement.FileManager.FileLastWriteTime(path, false, false); }
++                        catch { dt = DateTime.MinValue; }
++                    }
++                    dates[path] = dt;
++                }
++                view.Sort(delegate(string a, string b) { return dates[b].CompareTo(dates[a]); });
++            }
++            return view;
++        }
++    }
++}
+--- /dev/null
++++ b/UiAssistPdThumbBudget.cs
+@@ -0,0 +1,140 @@
++using System;
++using System.Collections.Generic;
++using BepInEx.Configuration;
++using UnityEngine;
++using UnityEngine.UI;
++
++namespace Quest3TriggerUI
++{
++    internal static partial class UiAssistHudLink
++    {
++        // No static-constructor change: hot generation and exact-method
++        // replacement can adopt old dictionaries without resetting the dock.
++        private static Dictionary<string, long> _pdThumbAge;
++        private static long _pdThumbClock;
++        private static float _pdThumbTrimAt;
++        private static ConfigEntry<int> _pdThumbCacheMiB;
++        private static int _pdThumbEvicted;
++
++        private static void TouchPdThumb(string path)
++        {
++            if (string.IsNullOrEmpty(path)) return;
++            if (_pdThumbAge == null)
++                _pdThumbAge = new Dictionary<string, long>(StringComparer.OrdinalIgnoreCase);
++            _pdThumbAge[path] = ++_pdThumbClock;
++        }
++
++        private static long PdThumbAge(string path)
++        {
++            long age;
++            return _pdThumbAge != null && _pdThumbAge.TryGetValue(path, out age) ? age : 0L;
++        }
++
++        private static int ComparePdThumbAge(string a, string b)
++        {
++            int age = PdThumbAge(a).CompareTo(PdThumbAge(b));
++            return age != 0 ? age : StringComparer.OrdinalIgnoreCase.Compare(a, b);
++        }
++
++        private static long PdThumbBytes(Texture2D tex)
++        {
++            return tex == null ? 0L : (long)tex.width * tex.height * 4L;
++        }
++
++        private static long PdThumbBudgetBytes()
++        {
++            // BepInEx binds this setting once, then reads it live. Default
++            // 96 MiB RGBA-equivalent (384 256x256 RGBA photos).
++            if (_pdThumbCacheMiB == null && Quest3TriggerUIPlugin.Instance != null)
++                _pdThumbCacheMiB = Quest3TriggerUIPlugin.Instance.Config.Bind(
++                    "PresetDock", "PdThumbCacheMaxMiB", 96,
++                    "Preset thumbnail LRU memory budget in MiB (RGBA estimate, 32-256). Visible, hover and drag previews are pinned until released.");
++            return (long)Mathf.Clamp(_pdThumbCacheMiB == null ? 96 : _pdThumbCacheMiB.Value, 32, 256) * 1048576L;
++        }
++
++        private static void ClearPdThumbBindings(List<PdSlotTag> cells, HashSet<string> removed)
++        {
++            if (cells == null) return;
++            for (int i = 0; i < cells.Count; i++)
++            {
++                PdSlotTag tag = cells[i];
++                if (tag == null || tag.Thumb == null || !removed.Contains(tag.Path)) continue;
++                tag.Thumb.texture = null;
++                tag.Thumb.color = new Color(0.25f, 0.25f, 0.3f, 1f);
++            }
++        }
++
++        private static void TrimPdThumbCache()
++        {
++            // Reconcile stale LRU metadata after external save/rename/prune
++            // and same-process thumbnail handoff. Never retain a deleted key.
++            if (_pdThumbAge != null && _pdThumbAge.Count > _pdThumbs.Count)
++            {
++                List<string> stale = null;
++                foreach (string key in _pdThumbAge.Keys)
++                    if (!_pdThumbs.ContainsKey(key))
++                    {
++                        if (stale == null) stale = new List<string>();
++                        stale.Add(key);
++                    }
++                if (stale != null) foreach (string key in stale) _pdThumbAge.Remove(key);
++            }
++
++            long bytes = 0L;
++            foreach (Texture2D tex in _pdThumbs.Values) bytes += PdThumbBytes(tex);
++            long max = PdThumbBudgetBytes();
++            // Cap null/missing-image entries as well as GPU estimate.
++            int maxCount = Math.Max(512, (int)(max / 262144L));
++            if (bytes <= max && _pdThumbs.Count <= maxCount) return;
++
++            HashSet<string> pinned = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
++            for (int i = 0; i < _pdVisibleCells.Count; i++)
++            {
++                PdSlotTag tag = _pdVisibleCells[i];
++                if (tag != null && tag.gameObject.activeSelf &&
++                    DockCellVisible(tag.transform.GetSiblingIndex(), PdCellH, _pdScrollY, PdGridH))
++                    pinned.Add(tag.Path);
++            }
++            if (_pdHzTag != null && _pdHzPanel != null && _pdHzPanel.gameObject.activeSelf)
++                pinned.Add(_pdHzTag.Path);
++            if (_pdActionCell != null && _pdPersonOverlay != null && _pdPersonOverlay.activeSelf)
++                pinned.Add(_pdActionCell.Path);
++            AceFavDragSource drag = Quest3TriggerUIPlugin.ClothingDragCandidate;
++            if (drag != null && drag.FromPresetDock && !string.IsNullOrEmpty(drag.PresetPath))
++                pinned.Add(drag.PresetPath);
++
++            List<string> candidates = new List<string>();
++            foreach (string path in _pdThumbs.Keys)
++                if (!pinned.Contains(path)) candidates.Add(path);
++            candidates.Sort(ComparePdThumbAge);
++
++            HashSet<string> removed = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
++            List<Texture2D> textures = new List<Texture2D>();
++            // Bound destruction/rebinding work after a large inherited cache.
++            for (int i = 0; i < candidates.Count && removed.Count < 16 &&
++                (bytes > max || _pdThumbs.Count > maxCount); i++)
++            {
++                string path = candidates[i];
++                Texture2D tex = _pdThumbs[path];
++                bytes -= PdThumbBytes(tex);
++                _pdThumbs.Remove(path);
++                _pdThumbStamp.Remove(path);
++                if (_pdThumbAge != null) _pdThumbAge.Remove(path);
++                removed.Add(path);
++                if (tex != null) textures.Add(tex);
++            }
++            if (removed.Count == 0) return; // pinned items can temporarily exceed the cap
++            // Clear borrowers before Unity's delayed destroy. Inactive
++            // parked tabs are rehydrated by ApplyDockScroll on switch-back.
++            ClearPdThumbBindings(_pdVisibleCells, removed);
++            for (int tab = 0; tab < _pdParkedCells.Length; tab++)
++                ClearPdThumbBindings(_pdParkedCells[tab], removed);
++            foreach (Texture2D tex in textures) UnityEngine.Object.Destroy(tex);
++            _pdThumbEvicted += removed.Count;
++            // Aggregate once per 128 entries, not one log per thumbnail.
++            if (_pdThumbEvicted % 128 < removed.Count)
++                Log("[pd-memory] LRU evicted=" + _pdThumbEvicted +
++                    " cached=" + _pdThumbs.Count + " rgbaEstimateMiB=" + (bytes / 1048576L));
++        }
++    }
++}
+--- a/UiAssistPresetDock.cs
++++ b/UiAssistPresetDock.cs
+@@ -389,2 +389,4 @@
+             _pdThumbStamp.Clear();
++            if (_pdThumbAge != null) _pdThumbAge.Clear();
++            _pdThumbTrimAt = 0f;
+         }
+@@ -411,2 +413,4 @@
+             // finishes the build then.
++            if (visible && !_pdUserHidden && _pdTab == 0)
++                TickPdLibrary();
+             if (visible && !_pdUserHidden && _dockMode == 1 && _pdTab != 2 &&
+@@ -675,2 +679,13 @@
+                 OpenDockPresetSaver);
++            y += FavTagRowH + FavTagGap;
++            CreatePdSearchRow(y);
++            y += FavTagRowH + FavTagGap;
++            CreatePdIoRow("全部/收藏", y, new Color(0.17f, 0.28f, 0.25f, 1f),
++                TogglePdLibraryMode);
++            y += FavTagRowH + FavTagGap;
++            CreatePdIoRow("排序", y, new Color(0.17f, 0.28f, 0.25f, 1f),
++                CyclePdSearchSort);
++            y += FavTagRowH + FavTagGap;
++            CreatePdIoRow("刷新", y, new Color(0.17f, 0.28f, 0.25f, 1f),
++                RefreshPdLibraryNow);
+             y += FavTagRowH + FavTagGap;
+@@ -1176,2 +1191,4 @@
+             PdPaintTabs();
++            if (_pdTab == 0 && PdSearchViewActive)
++                _pdParkedFresh[0] = false;
+             if (!RestorePdTabCells())
+@@ -1551,2 +1568,3 @@
+                 tag.Thumb.color = ready != null ? Color.white : new Color(0.25f, 0.25f, 0.3f, 1f);
++                TouchPdThumb(tag.Path);
+                 return;
+@@ -1607,2 +1625,3 @@
+                 : new Color(0.25f, 0.25f, 0.3f, 1f);
++            TouchPdThumb(tag.Path);
+         }
+@@ -1716,3 +1735,3 @@
+                 // shift the rest down one index.
+-                bool v2 = lines.Length > 0 && lines[0].Trim() == "#v2";
++                bool v2 = lines.Length > 0 && lines[0].Trim().TrimStart('\uFEFF') == "#v2";
+                 bool migrated = false;
+--- a/VrPresetBrowser.cs
++++ b/VrPresetBrowser.cs
+@@ -299,2 +299,6 @@
+         private bool _suppressSearchRefresh;
++        private string _globalSearchQuery = "";
++        private string _globalSearchDir = "";
++        private DirListing _globalSearchListing;
++        private string _pendingOverwrite = "";
+         private Text _sortLabel;
+@@ -443,2 +447,5 @@
+                 " save=" + saveMode);
++            _globalSearchQuery = "";
++            _globalSearchListing = null;
++            _pendingOverwrite = "";
+             _title = string.IsNullOrEmpty(title) ? "文件浏览" : title;
+@@ -540,2 +547,5 @@
+         {
++            _globalSearchQuery = "";
++            _globalSearchListing = null;
++            _pendingOverwrite = "";
+             _title = string.IsNullOrEmpty(title) ? "文件浏览" : title;
+@@ -1125,2 +1135,4 @@
+             {
++                _globalSearchQuery = "";
++                _globalSearchListing = null;
+                 if (!_suppressSearchRefresh) RefreshGrid();
+@@ -1414,3 +1426,6 @@
+             _pathText = NewText(bar.transform, "", 24, TextAnchor.MiddleLeft);
+-            Anchor(_pathText.rectTransform, 156f, 4f, 160f, 4f);
++            Anchor(_pathText.rectTransform, 156f, 4f, 270f, 4f);
++            Button global = NewButton(bar.transform, "全局查");
++            PlaceRight(global.GetComponent<RectTransform>(), 156f, 4f, 108f, 40f);
++            global.onClick.AddListener(SearchAllAccessibleRoots);
+ 
+@@ -1510,2 +1525,3 @@
+             _fileNameInput = NewInput(_saveRow.transform, "文件名");
++            _fileNameInput.onValueChanged.AddListener(delegate(string value) { _pendingOverwrite = ""; });
+             Place(_fileNameInput.GetComponent<RectTransform>(), 8f, 4f, 1090f, 44f);
+@@ -1775,2 +1791,59 @@
+ 
++        // Explicit cross-root search: use VaM's registered FileEntry index,
++        // not raw ZIP enumeration. One query per button click; normal typing
++        // continues to use the cached current directory.
++        private void SearchAllAccessibleRoots()
++        {
++            if (_dirPickMode || _saveMode)
++            { SetStatus("全局搜索仅用于选择文件；保存/选目录请在当前目录操作。"); return; }
++            string q = _searchInput == null ? "" : _searchInput.text.Trim();
++            if (q.Length < 2)
++            { SetStatus("请先输入至少两个字符，然后点击全局查。"); return; }
++            if (_filterExts == null || _filterExts.Length == 0)
++            { SetStatus("全局搜索需要明确的文件类型；请使用原生文件浏览器。"); return; }
++            DirListing result = new DirListing { Dirs = new List<string>(),
++                Files = new List<string>(), Jpgs = new List<string>() };
++            try
++            {
++                string[] roots = { "Custom", "Saves" };
++                var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
++                string[] words = PinyinEngine.LocalSearchWords(q.ToLowerInvariant());
++                foreach (string dir in roots)
++                {
++                    foreach (string ext in _filterExts)
++                    {
++                        var entries = new List<MVR.FileManagement.FileEntry>();
++                        FileManager.FindAllFiles(dir, "*." + ext, entries, false);
++                        foreach (MVR.FileManagement.FileEntry f in entries)
++                        {
++                            string path = f.Uid;
++                            if (string.IsNullOrEmpty(path)) continue;
++                            path = path.Replace('\\', '/');
++                            if (!Q3UiPolicy.Matches(path, q.ToLowerInvariant(), words) || !seen.Add(path)) continue;
++                            result.Files.Add(path);
++                            if (path.EndsWith(".vap", StringComparison.OrdinalIgnoreCase))
++                            {
++                                string jpg = path.Substring(0, path.Length - 4) + ".jpg";
++                                if (FileManager.FileExists(jpg, false, false)) result.Jpgs.Add(jpg);
++                            }
++                            if (result.Files.Count >= 5000) break;
++                        }
++                        if (result.Files.Count >= 5000) break;
++                    }
++                    if (result.Files.Count >= 5000) break;
++                }
++                _globalSearchQuery = _searchInput.text;
++                _globalSearchDir = _dir;
++                _globalSearchListing = result;
++                _selectedPath = "";
++                RefreshGrid();
++                SetStatus("全局: " + result.Files.Count + " 项（最多5000）；编辑搜索框返回本目录。");
++            }
++            catch (Exception ex)
++            {
++                _globalSearchListing = null;
++                SetStatus("全局搜索失败: " + ex.Message + "；可使用原生浏览器。");
++            }
++        }
++
+         // ---------- grid ----------
+@@ -1803,2 +1876,5 @@
+             }
++            bool global = _globalSearchListing != null &&
++                search == _globalSearchQuery && _dir == _globalSearchDir;
++            if (global) { dl = _globalSearchListing; _pathText.text = "  全局搜索: " + search; }
+             List<string> dirs = new List<string>(dl.Dirs);
+@@ -1853,5 +1929,6 @@
+             {
+-                string s = search.ToLowerInvariant();
+-                dirs.RemoveAll(d => !d.ToLowerInvariant().Contains(s));
+-                files.RemoveAll(f => !f.ToLowerInvariant().Contains(s));
++                string s = search.Trim().ToLowerInvariant();
++                string[] words = PinyinEngine.LocalSearchWords(s);
++                dirs.RemoveAll(d => !Q3UiPolicy.Matches(d, s, words));
++                files.RemoveAll(f => !Q3UiPolicy.Matches(f, s, words));
+             }
+@@ -3545,2 +3622,5 @@
+             }
++            _globalSearchQuery = "";
++            _globalSearchListing = null;
++            _pendingOverwrite = "";
+             _dir = dir;
+@@ -3599,2 +3679,25 @@
+             string destination = _dir + "/" + leaf;
++            bool legacy = PresetFilenameRules.IsLegacyOverwrite(_selectedPath, destination);
++            bool existing = FileManager.FileExists(destination, false, false) || legacy;
++            // Saving in the preset browser never silently overwrites an existing local preset.
++            if (existing && ext.Equals(".vap", StringComparison.OrdinalIgnoreCase))
++            {
++                if (!Q3UiPolicy.AllowPresetOverwrite)
++                {
++                    SetStatus("已禁止覆盖预设；请输入新文件名。");
++                    return;
++                }
++                string original = legacy ? _selectedPath : destination;
++                string confirm = original + "|" + destination;
++                if (_pendingOverwrite != confirm)
++                {
++                    _pendingOverwrite = confirm;
++                    SetStatus("再次点保存以确认覆盖: " + leaf);
++                    return;
++                }
++                _pendingOverwrite = "";
++                try { Q3UiPolicy.BackupPreset(original); }
++                catch (Exception ex) { SetStatus("备份失败，未覆盖: " + ex.Message); return; }
++            }
++            else _pendingOverwrite = "";
+             // Overwriting a legacy unprefixed favorite: migrate only this
+@@ -4717,2 +4820,14 @@
+                     return true;
++                string format = fb.fileFormat ?? "";
++                // Plugin selectors must retain package-directory navigation;
++                // only opt into our cross-root search if explicitly requested.
++                bool plugin = format.IndexOf("cslist", StringComparison.OrdinalIgnoreCase) >= 0 ||
++                    format.IndexOf("dll", StringComparison.OrdinalIgnoreCase) >= 0 ||
++                    string.Equals(format.TrimStart('.'), "cs", StringComparison.OrdinalIgnoreCase) ||
++                    (!string.IsNullOrEmpty(fb.defaultPath) &&
++                        fb.defaultPath.Replace('\\', '/').IndexOf("Custom/Scripts", StringComparison.OrdinalIgnoreCase) >= 0);
++                if (plugin && !Q3UiPolicy.TakeoverPluginDialogs)
++                { Pass("plugin dialog"); return true; }
++                if (!plugin && !Q3UiPolicy.TakeoverOtherDialogs)
++                { Pass("other dialog disabled"); return true; }
+                 // Modes our panel cannot represent — let the native

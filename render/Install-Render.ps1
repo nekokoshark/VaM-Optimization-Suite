@@ -1,4 +1,4 @@
-param([string]$VaMRoot,[string]$CacheRoot=(Join-Path $env:LOCALAPPDATA 'VaM-Optimization-Suite\render-cache'),[switch]$Check,[switch]$FixedOnly,[switch]$ReplaceExisting,[switch]$BuildInputBridges,[ValidateSet('All','VDXR','PSP-SteamVR','PICOXR','SteamVR-OpenVR')][string]$OnlyProfile='All',[switch]$NoVRS,[switch]$NoFG)
+param([string]$VaMRoot,[string]$CacheRoot=(Join-Path $env:LOCALAPPDATA 'VaM-Optimization-Suite\render-cache'),[switch]$Check,[switch]$FixedOnly,[switch]$ReplaceExisting,[switch]$BuildInputBridges,[ValidateSet('All','VDXR','PSP-SteamVR','PICOXR','SteamVR-OpenVR')][string]$OnlyProfile='All',[switch]$NoVRS,[switch]$NoFG,[switch]$RequireExplicitReplace,[switch]$PlanOnly)
 $ErrorActionPreference='Stop'
 . (Join-Path $PSScriptRoot 'Render-Common.ps1')
 if(!$VaMRoot){$VaMRoot=Read-Host 'Enter full VaM root folder (contains VaM.exe)'}
@@ -104,8 +104,12 @@ $conflicts=@(foreach($e in $plan){$p=Get-SafeTarget $root $e.to;if(Test-Path -Li
 if($conflicts.Count -gt 0 -and !$ReplaceExisting){
  Write-Host 'These existing files differ and will be backed up if approved:'
  $conflicts|ForEach-Object {Write-Host "  $_"}
+ if($RequireExplicitReplace -or $PlanOnly){
+  throw ("RENDER_CONFLICT: no rendering target files changed. Review the listed files. Enable the installer backup-and-replace option and retry only if approved. Conflicts: "+($conflicts -join '; '))
+ }
  if((Read-Host 'Replace only these listed files with verified Suite files? [y/N]') -notmatch '^[yY]$'){throw 'No target files changed.'}
 }
+if($PlanOnly){Write-Output 'RENDER_PLAN_PASS: no game files changed.';exit 0}
 # backup every changed file and retain an auditable ledger.
 $backup=Join-Path $tool ('backup-'+[guid]::NewGuid().ToString('N'));New-Item -ItemType Directory -Path $backup -Force|Out-Null
 $ledger=New-Object 'System.Collections.Generic.List[object]'

@@ -4,7 +4,7 @@ Virt-A-Mate Windows x64 优化套件。**仅目标 VaM 1.22.0.13**，实际游�
 
 ## 图形安装器（推荐）
 
-[直接下载 Windows EXE 安装器 v0.2.6-preview](https://github.com/nekokoshark/VaM-Optimization-Suite/releases/download/v0.2.6-preview/VaM-Optimization-Suite-Installer-v0.2.6-preview.exe)（约 61 MB）。可自行选择游戏根目录、VDXR／PSP SteamVR OpenXR／PICO XR／原生 SteamVR OpenVR，以及基础整合、Performance、VRS、OFXR、BC7；自动处理依赖下载、校验和缓存。安装后在游戏根目录生成对应 BAT。详见 [安装器说明](installer/README.md)及 [v0.2.6-preview 更新与完整依赖清单](https://github.com/nekokoshark/VaM-Optimization-Suite/releases/tag/v0.2.6-preview)。
+[直接下载 Windows EXE 安装器 v0.2.7-preview](https://github.com/nekokoshark/VaM-Optimization-Suite/releases/download/v0.2.7-preview/VaM-Optimization-Suite-Installer-v0.2.7-preview.exe)（约 71 MB）。可自行选择游戏根目录、VDXR／PSP SteamVR OpenXR／PICO XR／原生 SteamVR OpenVR，以及基础整合、Performance、VRS、OFXR、BC7；自动处理依赖下载、校验和缓存。安装后在游戏根目录生成对应 BAT。详见 [安装器说明](installer/README.md)及 [v0.2.7-preview 更新与完整依赖清单](https://github.com/nekokoshark/VaM-Optimization-Suite/releases/tag/v0.2.7-preview)。
 
 ## 批处理方案（高级用户）
 
@@ -46,3 +46,5 @@ Virt-A-Mate Windows x64 优化套件。**仅目标 VaM 1.22.0.13**，实际游�
 
 
 **v0.2.6-preview：** 完整同步 Quest3TriggerUI 4.6.356 的人物编辑菜单（11 项），保留 [场景原始外观重置与换头修复](optimization/SCENE-MEMORY-AND-HEAD.md) 和 [UI Assist 跨版本兼容及依赖清单](optimization/UIASSIST-COMPATIBILITY.md)。
+
+**v0.2.7-preview：** 基于第三方 0.2.6 实测反馈修复旧版 Mono/Harmony 兼容、渲染安装非交互冲突、配置 BOM/换行恢复和中断事务。增加人物预设搜索、自动刷新、覆盖保存保护、跨目录文件查找、可选依赖自检、缩略图 LRU 与有限 GC 交互避让。详见 [人物坞与浏览器功能](optimization/QUEST3-PRESET-BROWSER.md)、[Q3 兼容构建及回归](optimization/patches/quest3-full-4356-r4/README.md)和 [Memory GC 说明](optimization/patches/memory-idle-gc/README.md)。实际 VR 全流程与大型资源库长时性能仍需要用户实测，不保证消除所有原生卡顿。

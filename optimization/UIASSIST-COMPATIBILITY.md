@@ -60,3 +60,8 @@ UI Assist 主插件通常从 Saves/PluginData/JayJayWon/UIAssist/default.1.uiap 
 ## v0.2.6-preview（4.6.356 完整功能版）
 现已同步本地完整人物编辑菜单，并把上述能力检测入口合入同一个打开/刷新方法，不再锁定 UIAP 或 ACE 数字模式。固定 r5 的 HotLoader、BepInEx/Harmony 与四份公共字典继续使用；Memory 桥所需 10 个方法/字段均在锁定 r5 中找到。
 新增可选联动依赖：ToumeiHitsuji.DiviningRod（仅相关快捷操作）；Regguise.Shader_Stocking.3（可选服装材质兼容）。高级服装材质效果还可能需要用户自行取得的 ClothingOil.assetbundle；本次不分发来源未核定的素材。任何人物预设还需要其自身的 VAR 依赖。缺失可选依赖不会被安装器强制下载安装。
+## 可选依赖检查与兼容性诊断
+
+优化安装器会只读检查游戏 AddonPackages 中是否存在 UI Assist 和 AtomStorablesCatalogue 包，且不会替用户下载付费内容或修改第三方设置。UI Assist 需要在 VaM 的 Session Plugins → Add Plugin 中选择其 UIAssist.cslist 并启用，只有含 ACE 功能且接口兼容的版本才能打开增强服装编辑器。已找到 VAR 不代表运行中的插件已加载。
+
+如遇界面缺失或兼容问题，在源码包 optimization 目录运行 Check-Q3Compatibility.bat，选择 VaM 根目录。它输出目标程序集版本、当前 Q3 payload 的 SHA-256、人物坞数量、本地人物预设及缩略图数量、近期日志错误/ACE 界面标记、可选依赖存在状态。不输出人物文件名、原始日志内容或第三方插件配置。近期日志只能说明历史执行情况，不能取代实机测试。

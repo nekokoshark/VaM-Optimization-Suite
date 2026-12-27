@@ -58,7 +58,7 @@ namespace VaMSuiteInstaller {
   protected override void OnPaint(PaintEventArgs e){base.OnPaint(e);e.Graphics.SmoothingMode=SmoothingMode.AntiAlias;using(var path=Theme.Round(new Rectangle(0,0,Width-1,Height-1),12))using(var pen=new Pen(Theme.Line))e.Graphics.DrawPath(pen,path);}
  }
  sealed class InstallerForm:Form{
-  TextBox root,log;ComboBox profile,vrs;CheckBox opt,perf,fg,bc7,replace;RoseButton browse,install,check,restore;
+  TextBox root,log;ComboBox profile,vrs;CheckBox opt,perf,fg,bc7,replace,prebuild;RoseButton browse,install,check,restore;
   Label status,summary,sideStatus;Panel content,configHost,logHost,helpHost;RoseCard rootCard,coreCard,renderCard;
   RoseButton nSetup,nCore,nRender,nHelp,nLog;bool busy=false,preview=false;
   static Label LabelOf(string t,float size=10,bool bold=false,Color? c=null){return new Label{Text=t,Font=Theme.Font(size,bold),ForeColor=c??Theme.Text,BackColor=Color.Transparent,AutoSize=true,Margin=new Padding(0),TextAlign=ContentAlignment.MiddleLeft};}
@@ -102,17 +102,18 @@ namespace VaMSuiteInstaller {
    var badge=new RoseCard{Dock=DockStyle.Bottom,Height=88,Margin=new Padding(0,6,0,0)};var badgeGrid=Grid(2,1);Rows(badgeGrid,24,0);badgeGrid.Controls.Add(FillLabel("兼容性预览",11,true,Theme.Deep),0,0);sideStatus=FillLabel("v"+Program.Version+"  ·  本地安装",9,false,Theme.Muted);badgeGrid.Controls.Add(sideStatus,0,1);badge.Controls.Add(badgeGrid);side.Controls.Add(badge,0,7);
    content=new Panel{Dock=DockStyle.Fill,BackColor=Theme.Page,Padding=new Padding(22,18,22,10)};body.Controls.Add(content,1,0);
    configHost=new Panel{Dock=DockStyle.Fill,AutoScroll=true,BackColor=Theme.Page};content.Controls.Add(configHost);
-   var cfg=Grid(5,1);cfg.Dock=DockStyle.Top;cfg.Height=548;Rows(cfg,60,110,254,89,0);cfg.ColumnStyles.Add(new ColumnStyle(SizeType.Percent,100));configHost.Controls.Add(cfg);
+   var cfg=Grid(5,1);cfg.Dock=DockStyle.Top;cfg.Height=602;Rows(cfg,60,110,308,89,0);cfg.ColumnStyles.Add(new ColumnStyle(SizeType.Percent,100));configHost.Controls.Add(cfg);
    cfg.Controls.Add(Heading("定制你的 VaM 安装", "选择游戏目录和需要的组件；安装后可在游戏根目录直接双击 BAT。"),0,0);
    rootCard=new RoseCard{Dock=DockStyle.Fill,Margin=new Padding(0,0,0,12)};var pathgrid=Grid(2,1);Rows(pathgrid,29,0);pathgrid.Controls.Add(FillLabel("游戏根目录",12,true),0,0);var pathrow=Grid(1,2);Cols(pathrow,0,100);root=new TextBox{Dock=DockStyle.Fill,Font=Theme.Font(11),BackColor=Theme.White,ForeColor=Theme.Text,BorderStyle=BorderStyle.FixedSingle,Margin=new Padding(0,3,12,0)};pathrow.Controls.Add(root,0,0);browse=ButtonOf("浏览目录",95);browse.Dock=DockStyle.Fill;browse.Margin=Padding.Empty;pathrow.Controls.Add(browse,1,0);pathgrid.Controls.Add(pathrow,0,1);rootCard.Controls.Add(pathgrid);cfg.Controls.Add(rootCard,0,1);
    browse.Click+=(s,e)=>{using(var d=new FolderBrowserDialog()){d.Description="请选择包含 VaM.exe 和 VaM_Data 的文件夹";if(Directory.Exists(root.Text))d.SelectedPath=root.Text;if(d.ShowDialog()==DialogResult.OK)root.Text=d.SelectedPath;}};
    var cards=Grid(1,2);cards.ColumnStyles.Add(new ColumnStyle(SizeType.Percent,50));cards.ColumnStyles.Add(new ColumnStyle(SizeType.Percent,50));cfg.Controls.Add(cards,0,2);
-   coreCard=new RoseCard{Dock=DockStyle.Fill,Margin=new Padding(0,0,8,12)};cards.Controls.Add(coreCard,0,0);var core=Grid(4,1);Rows(core,45,58,58,0);
+   coreCard=new RoseCard{Dock=DockStyle.Fill,Margin=new Padding(0,0,8,12)};cards.Controls.Add(coreCard,0,0);var core=Grid(5,1);Rows(core,45,58,58,58,0);
    core.Controls.Add(Heading("优化模块","基础整合组 + 独立性能模块"),0,0);
-   opt=new RoseToggle("基础优化整合",true);perf=new RoseToggle("VaM.Performance",true);bc7=new RoseToggle("BC7 预建缓存",false);
+   opt=new RoseToggle("基础优化整合",true);perf=new RoseToggle("VaM.Performance",true);bc7=new RoseToggle("BC7 预建缓存",false);prebuild=new RoseToggle("预构建缓存",true);
    core.Controls.Add(Row("基础优化整合","Load · Memory · Quest3TriggerUI",opt),0,1);
    core.Controls.Add(Row("VaM.Performance","CPU / GPU 物理及渲染优化",perf),0,2);
-   core.Controls.Add(Row("BC7 预建缓存","可选全库转换，首次耗时",bc7),0,3);coreCard.Controls.Add(core);
+   core.Controls.Add(Row("预构建缓存","大资源库可关闭，游戏中按需生成",prebuild),0,3);
+   core.Controls.Add(Row("BC7 预建缓存","可选全库转换，首次耗时",bc7),0,4);coreCard.Controls.Add(core);
    renderCard=new RoseCard{Dock=DockStyle.Fill,Margin=new Padding(8,0,0,12)};cards.Controls.Add(renderCard,1,0);var rendering=Grid(4,1);Rows(rendering,45,77,58,0);rendering.Controls.Add(Heading("渲染模块","注视点渲染与光流补帧"),0,0);
    var vr=Grid(2,1);Rows(vr,24,0);vr.Controls.Add(FillLabel("VRS  注视点渲染",10,true),0,0);vrs=Combo("不安装 VRS","自动眼追 / 固定 VRS 回退","仅固定 VRS");vrs.SelectedIndex=1;vr.Controls.Add(vrs,0,1);rendering.Controls.Add(vr,0,1);
    fg=new RoseToggle("OFXR 2× 补帧",true);rendering.Controls.Add(Row("OFXR 2× 补帧","OpenXR，原生 OpenVR 不可用",fg),0,2);
@@ -134,7 +135,9 @@ namespace VaMSuiteInstaller {
     "场景外观记忆：键盘标题栏提供重置、保存和保存开关，默认开启。首次从原始场景加载时单独保存不可覆盖的人物原始基线；重置恢复原始外观、服装和发型，关闭后停止记忆读取与写入，仍可执行原始重置。",
     "人物预设：完整同步换脸、换身、换头、换发型、换皮肤、换服装、换外观、外观＋服装、叠加、叠加（无化妆）、化妆 11 项；支持撤销。缺少个别 Morph 时继续使用有效资源，不猜测替代资产。",
     "部件独立存取：从人物预设中分别提取衣物、发型、皮肤或眼部设置；允许组合现有预设，而不是每次都替换整个人物。",
-    "收藏坞与编辑器：服装、预设、场景与表情缩略图浏览；拖动排序、标签分类、快捷切换收藏和锁定已穿服装。",
+    "收藏坞与编辑器：人物坞人名/拼音搜索、全部/收藏、名称和修改时间排序、手动与自动刷新；收藏不自动改写。",
+    "浏览器：全局查跨目录和 VAR 路径，默认将添加插件交回原生浏览器。人物预设保存及覆盖默认关闭，允许覆盖时二次确认并备份。",
+    "大库性能：可见缩略图分帧处理，默认 96 MiB LRU 缓存；原生大批资源仍可能卡顿。",
     "辅助交互：多机位拍照、自动跟随 Windows 默认音频设备、物理降载快捷选项、头发模拟与碰撞调节、包管理器卡顿防护（可配置）。",
     "新旧插件依赖：该版本的内存功能已从 TriggerUI 主体迁出，由 VaM.Memory 承担。本安装器保留 Load r5 的 HotLoader 与 Memory，单一 payload 替换为 4.6.356 完整兼容版，并补齐公开拼音词典；不会再叠装另一套 TriggerUI DLL。"
    ,"完整扩展功能需要另行安装对应插件：UI Assist（含 ACE 的版本）及 AtomStorablesCatalogue、BrowserAssist、AlternateUI、Embody、Timeline.287、LightLinker、vecterror._MorphCollection_.26、GoingGoingGone.15、BetterBends.15、OrificeDynamics.30；其他可选联动见依赖清单。"
@@ -162,7 +165,7 @@ namespace VaMSuiteInstaller {
     "在真实渲染帧之间生成补充画面，目标是改善显示连贯性；不等于游戏 CPU/物理频率翻倍，也可能有运动伪影。",
     "使用开启 VRS 同步的 V068 兼容候选，支持选择 OpenXR 启动路线；原生 OpenVR 不安装 OFXR，避免与其它补帧方案叠加。真实头显组合仍需要验收。"
    },"原项目：github.com/nekokoshark/VaM-OFXR");
-   HelpSection(help,"安装与恢复","目标 VaM 1.22.0.13",new[]{"安装器自动校验内置与官方依赖，创建对应游戏根目录 BAT，不修改全局 OpenXR 运行时设置。若遇文件冲突，默认停止或由用户选择备份替换；恢复按事务哈希执行。"},"版本 0.2.6-preview");
+   HelpSection(help,"安装与恢复","目标 VaM 1.22.0.13",new[]{"安装器自动校验内置与官方依赖，创建对应游戏根目录 BAT，不修改全局 OpenXR 运行时设置。若遇文件冲突，默认停止或由用户选择备份替换；恢复按事务哈希执行。"},"版本 0.2.7-preview");
    resizeHelp();
    // Log page
    logHost=new Panel{Dock=DockStyle.Fill,BackColor=Theme.Page,Visible=false};content.Controls.Add(logHost);
@@ -175,7 +178,7 @@ namespace VaMSuiteInstaller {
    check=ButtonOf("环境检查",112);restore=ButtonOf("恢复原文件",122);install=ButtonOf("▶  开始安装",155,true);action.Controls.Add(check);action.Controls.Add(restore);action.Controls.Add(install);foot.Controls.Add(action,1,0);
    nSetup.Click+=(s,e)=>ShowConfig(rootCard,nSetup);nCore.Click+=(s,e)=>ShowConfig(coreCard,nCore);nRender.Click+=(s,e)=>ShowConfig(renderCard,nRender);nHelp.Click+=(s,e)=>ShowPage(helpHost,nHelp);nLog.Click+=(s,e)=>ShowPage(logHost,nLog);
    profile.SelectedIndexChanged+=(s,e)=>{fg.Enabled=!busy&&profile.SelectedIndex!=3;if(profile.SelectedIndex==3)fg.Checked=false;UpdateSummary();};
-   opt.CheckedChanged+=(s,e)=>{bc7.Enabled=!busy&&opt.Checked;perf.Enabled=!busy&&opt.Checked;if(!opt.Checked){bc7.Checked=false;perf.Checked=false;}UpdateSummary();};
+   opt.CheckedChanged+=(s,e)=>{bc7.Enabled=!busy&&opt.Checked;prebuild.Enabled=!busy&&opt.Checked;perf.Enabled=!busy&&opt.Checked;if(!opt.Checked){bc7.Checked=false;perf.Checked=false;}UpdateSummary();};
    perf.CheckedChanged+=(s,e)=>UpdateSummary();bc7.CheckedChanged+=(s,e)=>UpdateSummary();vrs.SelectedIndexChanged+=(s,e)=>UpdateSummary();fg.CheckedChanged+=(s,e)=>UpdateSummary();
    check.Click+=(s,e)=>Start(true,false);install.Click+=(s,e)=>Start(false,false);restore.Click+=(s,e)=>Start(false,true);
    FormClosing+=(s,e)=>{if(busy){e.Cancel=true;MessageBox.Show("安装或检查仍在运行，请等待完成。",Text);}};
@@ -188,17 +191,17 @@ namespace VaMSuiteInstaller {
    var card=new InfoCard(header,desc,items,source);list.Controls.Add(card);card.FitWidth(730);
   }
   void UpdateSummary(){if(summary==null)return;var parts=new System.Collections.Generic.List<string>();if(opt.Checked)parts.Add("基础优化");if(perf.Checked&&opt.Checked)parts.Add("Performance");if(vrs.SelectedIndex>0)parts.Add("VRS");if(fg.Checked&&profile.SelectedIndex!=3)parts.Add("OFXR");summary.Text=parts.Count==0?"仅运行环境":String.Join("  +  ",parts.ToArray());}
-  void WriteLog(string line){if(IsDisposed)return;if(InvokeRequired){BeginInvoke(new Action<string>(WriteLog),line);return;}log.AppendText(line+Environment.NewLine);}
+  void WriteLog(string line){if(IsDisposed)return;if(InvokeRequired){BeginInvoke(new Action<string>(WriteLog),line);return;}log.AppendText(line+Environment.NewLine);if(busy && (line.StartsWith("STAGE ")||line.StartsWith("WORKER_")||line.StartsWith("CACHE_COMMIT_PROGRESS")||line.StartsWith("RESTORE_PROGRESS")||line.StartsWith("HEARTBEAT")))status.Text=line.Length>100?line.Substring(0,100):line;}
   async void Start(bool checking,bool restoring){
    if(busy)return;if(String.IsNullOrWhiteSpace(root.Text)){ShowConfig(rootCard,nSetup);MessageBox.Show("请选择 VaM 根目录",Text);return;}
    if(!checking){var prompt=restoring?"恢复本套件的已记录事务？":"对所选 VaM 目录安装所选功能？请先退出游戏。";if(MessageBox.Show(prompt,Text,MessageBoxButtons.YesNo)!=DialogResult.Yes)return;}
-   var job=new Job{Root=root.Text,Profile=new[]{"VDXR","PSP-SteamVR","PICOXR","SteamVR-OpenVR"}[profile.SelectedIndex],Vrs=new[]{"none","auto","fixed"}[vrs.SelectedIndex],Optimize=opt.Checked,Performance=perf.Checked&&opt.Checked,Fg=fg.Checked&&profile.SelectedIndex!=3,Bc7=bc7.Checked,Replace=replace.Checked,Check=checking,Restore=restoring};
+   var job=new Job{Root=root.Text,Profile=new[]{"VDXR","PSP-SteamVR","PICOXR","SteamVR-OpenVR"}[profile.SelectedIndex],Vrs=new[]{"none","auto","fixed"}[vrs.SelectedIndex],Optimize=opt.Checked,Performance=perf.Checked&&opt.Checked,Fg=fg.Checked&&profile.SelectedIndex!=3,Bc7=bc7.Checked,Prebuild=prebuild.Checked,Replace=replace.Checked,Check=checking,Restore=restoring};
    busy=true;log.Clear();status.Text="执行中 · 请勿退出";SetControls(false);ShowPage(logHost,nLog);
    try{await Task.Run(()=>job.Execute(WriteLog));status.Text="完成 · 请查看日志";MessageBox.Show(status.Text,Text);}
    catch(Exception ex){WriteLog(ex.ToString());status.Text="失败 / 未完成 · 请查看日志";MessageBox.Show(ex.Message,Text,MessageBoxButtons.OK,MessageBoxIcon.Warning);}
    finally{busy=false;SetControls(true);}
   }
-  void SetControls(bool enabled){foreach(Control c in new Control[]{root,browse,profile,vrs,opt,replace,install,check,restore})c.Enabled=enabled;fg.Enabled=enabled&&profile.SelectedIndex!=3;bc7.Enabled=enabled&&opt.Checked;perf.Enabled=enabled&&opt.Checked;}
+  void SetControls(bool enabled){foreach(Control c in new Control[]{root,browse,profile,vrs,opt,replace,install,check,restore})c.Enabled=enabled;fg.Enabled=enabled&&profile.SelectedIndex!=3;bc7.Enabled=enabled&&opt.Checked;prebuild.Enabled=enabled&&opt.Checked;perf.Enabled=enabled&&opt.Checked;}
   protected override bool ShowWithoutActivation{get{return preview||base.ShowWithoutActivation;}}
   public static void SavePreview(string output,bool helpPage){
    using(var f=new InstallerForm(true)){

@@ -1,6 +1,6 @@
 # 图形安装器（VaM 1.22.0.13）
 
-下载 [VaM-Optimization-Suite-Installer-v0.2.6-preview.exe](https://github.com/nekokoshark/VaM-Optimization-Suite/releases/download/v0.2.6-preview/VaM-Optimization-Suite-Installer-v0.2.6-preview.exe)（约 61 MB），校验 [v0.2.6-preview Release](https://github.com/nekokoshark/VaM-Optimization-Suite/releases/tag/v0.2.6-preview) 提供的 SHA-256；该页面同时列出完整功能依赖清单。Windows x64、.NET Framework 4.5+。这是未做代码签名的预览版，可从仓库中的 `Installer.cs` 与 `Build-Installer.py` 自行构建。不要关闭系统安全保护。
+下载 [VaM-Optimization-Suite-Installer-v0.2.7-preview.exe](https://github.com/nekokoshark/VaM-Optimization-Suite/releases/download/v0.2.7-preview/VaM-Optimization-Suite-Installer-v0.2.7-preview.exe)（约 71 MB），校验 [v0.2.7-preview Release](https://github.com/nekokoshark/VaM-Optimization-Suite/releases/tag/v0.2.7-preview) 提供的 SHA-256；该页面同时列出完整功能依赖清单。Windows x64、.NET Framework 4.5+。这是未做代码签名的预览版，可从仓库中的 `Installer.cs` 与 `Build-Installer.py` 自行构建。不要关闭系统安全保护。
 
 ## 新界面
 
@@ -30,3 +30,10 @@ Windows 上取得本仓库，安装 Python 3.x，运行
 python .\installer\Build-Installer.py
 ```
 脚本自动下载锁定官方依赖、验证哈希、压缩载荷，再使用 Windows Framework64 v4.0.30319 的 csc.exe 构建 x64 WinForms EXE，并执行 `--self-test`。可选 `--cache` / `--out` 是开发者构建参数，不是普通安装器界面选项。重编哈希可能因编译器时间戳而变化，以发布校验文件为准。
+
+## 0.2.7 安装与恢复改进
+
+- 渲染文件冲突预先提示，图形安装器不会在非交互 PowerShell 中等待输入；未批准替换时不会写入冲突的渲染文件。
+- 预构建缓存可关闭。长时间工作时持续显示阶段与心跳；预构建报告失败时先确认原始资源路径，不把失败的缓存当成已完成。
+- Performance 配置仅因 UTF-8 BOM / 换行表现变化时仍可按记录恢复；实际配置内容变更或未知 DLL 仍保留原有严格冲突防护。
+- 检查模式属于静态预检，不代表真实头显或核心插件已通过运行测试。已安装检查展示事务状态；恢复按原事务处理。

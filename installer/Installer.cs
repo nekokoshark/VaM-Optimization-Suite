@@ -13,7 +13,7 @@ using System.Windows.Forms;
 
 namespace VaMSuiteInstaller {
  static class Program {
-  public const string Version = "0.2.6-preview";
+  public const string Version = "0.2.7-preview";
   [STAThread] static int Main(string[] args) {
    if(args.Length==2 && args[0]=="--self-test") {
     try { using(var p=new Payload()){p.Verify();File.WriteAllText(args[1],"PAYLOAD_SELF_TEST_PASS "+p.Count+" entries, all embedded hashes verified",Encoding.UTF8);} return 0; }
@@ -72,7 +72,7 @@ namespace VaMSuiteInstaller {
   public void Dispose(){zip.Dispose();stream.Dispose();}
  }
  sealed class Job {
-  public string Root,Profile,Vrs;public bool Optimize,Performance,Fg,Bc7,Replace,Restore,Check;
+  public string Root,Profile,Vrs;public bool Optimize,Performance,Fg,Bc7,Replace,Restore,Check,Prebuild=true;
   public bool OpenVR {get{return Profile=="SteamVR-OpenVR";}}
   public static string Quote(string s) { // Windows command-line quoting
    var b=new StringBuilder("\"");int slash=0;
@@ -85,7 +85,7 @@ namespace VaMSuiteInstaller {
    psi.Arguments=String.Join(" ",all.Select(Quote));psi.UseShellExecute=false;psi.CreateNoWindow=true;psi.RedirectStandardOutput=true;psi.RedirectStandardError=true;psi.RedirectStandardInput=true;
    psi.EnvironmentVariables["PSModulePath"]=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.System),@"WindowsPowerShell\v1.0\Modules")+";"+Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles),@"WindowsPowerShell\Modules");
    psi.WorkingDirectory=Path.GetDirectoryName(script);var errors=new Queue<string>();var recent=new Queue<string>();var sync=new object();Action<Queue<string>,string> capture=(q,line)=>{if(line==null)return;lock(sync){if(q.Count>=12)q.Dequeue();q.Enqueue(line);log(line);}};using(var p=new Process()){p.StartInfo=psi;p.OutputDataReceived+=(s,e)=>capture(recent,e.Data);p.ErrorDataReceived+=(s,e)=>capture(errors,e.Data);
-    p.Start();p.StandardInput.Close();p.BeginOutputReadLine();p.BeginErrorReadLine();p.WaitForExit();p.WaitForExit();if(p.ExitCode!=0){string detail=String.Join(Environment.NewLine,(errors.Count>0?errors:recent).ToArray());if(detail.Length>1400)detail=detail.Substring(0,1400)+"...";throw new InvalidOperationException(Path.GetFileName(script)+" failed with exit code "+p.ExitCode+Environment.NewLine+Environment.NewLine+detail+Environment.NewLine+"See Run Log for full output.");}}
+    p.Start();p.StandardInput.Close();p.BeginOutputReadLine();p.BeginErrorReadLine();while(!p.WaitForExit(15000)){lock(sync){log("HEARTBEAT: "+Path.GetFileName(script)+" still running; transaction in progress.");}}p.WaitForExit();if(p.ExitCode!=0){string detail=String.Join(Environment.NewLine,(errors.Count>0?errors:recent).ToArray());if(detail.Length>1400)detail=detail.Substring(0,1400)+"...";throw new InvalidOperationException(Path.GetFileName(script)+" failed with exit code "+p.ExitCode+Environment.NewLine+Environment.NewLine+detail+Environment.NewLine+"See Run Log for full output.");}}
   }
   public void Execute(Action<string> log){
    Root=Path.GetFullPath(Root);if(!File.Exists(Path.Combine(Root,"VaM.exe")) || !Directory.Exists(Path.Combine(Root,"VaM_Data")))throw new InvalidOperationException("Please select the folder containing VaM.exe and VaM_Data.");
@@ -96,7 +96,7 @@ namespace VaMSuiteInstaller {
    using(var payload=new Payload()){
     log("Verifying embedded payload SHA-256...");payload.Verify();
     payload.Extract(work,"scripts/",x=>true,log);
-    if(Optimize&&!Restore)payload.Extract(optCache,"optimization-cache/",x=>true,log);
+    if(Optimize||Restore)payload.Extract(optCache,"optimization-cache/",x=>!Restore||x.StartsWith("VaM_Load_Acceleration_")||x.StartsWith("VaM.Performance-"),log);
     if(!Restore)payload.Extract(renderCache,"render-cache/",x=> ((Vrs=="auto"&&(x.StartsWith("EyeVRS-")||x.StartsWith("openvr_api-")))||(Vrs=="fixed"&&x.StartsWith("VRPerfKit-"))||(Fg&&x=="OFXR-VRS-V068.zip")),log);
    }
    string opt=Path.Combine(work,"optimization","Install-Optimization.ps1"),render=Path.Combine(work,"render","Install-Render.ps1");
@@ -108,13 +108,15 @@ namespace VaMSuiteInstaller {
     if(File.Exists(state))RunPS(opt,new[]{"-Action","Restore","-GameRoot",Root,"-Profile",optProf,"-PackageDir",optCache},log);
     log("Restore complete for the recorded suite transactions. Unrelated files retained.");return;
    }
+   var b=new List<string>{"-VaMRoot",Root,"-CacheRoot",renderCache,"-OnlyProfile",Profile,"-RequireExplicitReplace"};
+   if(Check)b.Add("-Check");if(Vrs=="none")b.Add("-NoVRS");if(Vrs=="fixed")b.Add("-FixedOnly");if(!Fg)b.Add("-NoFG");if(Replace&&!Check)b.Add("-ReplaceExisting");
+   // Before modifying the core, surface render collisions that need consent.
+   if(!Check&&!Replace){var plan=new List<string>(b);plan.Add("-PlanOnly");RunPS(render,plan,log);}
    if(!Check)RunPS(Path.Combine(work,"Ensure-Prerequisites.ps1"),new[]{"-CacheRoot",renderCache},log);
    if(Optimize){
     var a=new List<string>{"-Action",Check?"Check":"Install","-GameRoot",Root,"-Profile",optProf,"-PackageDir",optCache};
-    if(Bc7&&!Check)a.Add("-BC7");if(!Performance)a.Add("-SkipPerformance");RunPS(opt,a,log);
+    if(Bc7&&!Check)a.Add("-BC7");if(!Prebuild&&!Check)a.Add("-SkipPrebuild");if(!Performance)a.Add("-SkipPerformance");RunPS(opt,a,log);
    }
-   var b=new List<string>{"-VaMRoot",Root,"-CacheRoot",renderCache,"-OnlyProfile",Profile};
-   if(Check)b.Add("-Check");if(Vrs=="none")b.Add("-NoVRS");if(Vrs=="fixed")b.Add("-FixedOnly");if(!Fg)b.Add("-NoFG");if(Replace&&!Check)b.Add("-ReplaceExisting");
    RunPS(render,b,log);
    log(Check?"Static check finished. No game started.":"Installation finished. Use the new selected runtime launcher in the game root. No game launched.");
   }

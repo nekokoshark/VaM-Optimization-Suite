@@ -1,4 +1,4 @@
-﻿param(
+param(
  [ValidateSet('Check','Install','Restore')][string]$Action='Check',
  [Parameter(Mandatory=$true)][string]$GameRoot,
  [ValidateSet('VDXR','PSP-SteamVR','PICOXR')][string]$Profile='PSP-SteamVR',
@@ -6,7 +6,8 @@
  [switch]$Offline,
  [switch]$BC7,
  [switch]$AllowExternalCache,
- [switch]$SkipPerformance
+ [switch]$SkipPerformance,
+ [switch]$SkipPrebuild
 )
 $ErrorActionPreference='Stop'
 Set-StrictMode -Version 2
@@ -62,14 +63,34 @@ function Extract([string]$Archive,[string]$Destination){
   }
  }finally{$z.Dispose()}
 }
+# Official ZIP is hash-checked first; apply only the exact version-pinned installer
+# overlay. The upstream game payload manifest and all file hashes remain intact.
+function Stage-InstallerOverlay([string]$Name,[string]$Target){
+ $source=Join-Path $PSScriptRoot ('patches/upstream-installer/'+$Name)
+ $hashFile=$source+'.sha256'
+ $pair=((Get-Content -LiteralPath $hashFile -Raw).Trim() -split '\s+')
+ if($pair.Count -ne 2 -or (Sha $Target) -ne $pair[0] -or (Sha $source) -ne $pair[1]){throw "Pinned installer overlay hash mismatch: $Name"}
+ Copy-Item -LiteralPath $source -Destination $Target -Force
+ if((Sha $Target) -ne $pair[1]){throw "Installer overlay copy verification failed: $Name"}
+ Write-Output "INSTALLER_OVERLAY_PASS $Name"
+}
 function Get-StateFolders([string]$Area){
  $path=Join-Path $root "$Area\backups"
- if(Test-Path -LiteralPath $path){@(Get-ChildItem -LiteralPath $path -Directory | Where-Object {Test-Path -LiteralPath (Join-Path $_.FullName 'state.json')} | Select-Object -ExpandProperty FullName | Sort-Object)}
+ if(Test-Path -LiteralPath $path){
+  @(Get-ChildItem -LiteralPath $path -Directory | Where-Object {Test-Path -LiteralPath (Join-Path $_.FullName 'state.json')} | ForEach-Object {Assert-StateFolder $_.FullName $Area; $_.FullName} | Sort-Object)
+ }
 }
 function New-StateFolder($Before,$Area){
  $after=@(Get-StateFolders $Area);$new=@($after|Where-Object{$_ -notin $Before})
  if($new.Count -gt 1){throw "Multiple new upstream transactions: $Area"}
  if($new.Count -eq 1){return $new[0]};return $null
+}
+function Assert-StateFolder([string]$Folder,[string]$Area){
+ if(-not $Folder){return}
+ $base=[IO.Path]::GetFullPath((Join-Path $root "$Area/backups")).TrimEnd('\','/')
+ $full=[IO.Path]::GetFullPath($Folder).TrimEnd('\','/')
+ if((Split-Path -Parent $full) -ne $base -or -not (Test-Path -LiteralPath (Join-Path $full 'state.json') -PathType Leaf)){throw "Invalid recorded backup folder for $Area"}
+ NoReparse (Join-Path $full 'state.json') $root
 }
 function Status([string]$Folder){if($Folder){return (Get-Content -LiteralPath (Join-Path $Folder 'state.json') -Raw|ConvertFrom-Json).status};return $null}
 function Save-Suite($State){
@@ -79,9 +100,38 @@ function Save-Suite($State){
  $State|ConvertTo-Json -Depth 10|Set-Content -LiteralPath $temp -Encoding UTF8
  Move-Item -LiteralPath $temp -Destination $p -Force
 }
+# Recover an abrupt stop between durable upstream transaction creation and the
+# suite's accBackup/perfBackup write. Only a single transaction created after the
+# recorded pre-install folder snapshot can be adopted. Older ambiguous journals
+# remain untouched; never mark them restored just because the suite field is null.
+function Resolve-RecordedBackups($State){
+ $adopted=$false
+ foreach($spec in @(@{field='accBackup';prior='accBefore';area='VaMAcceleration'},@{field='perfBackup';prior='perfBefore';area='VaMPerformance'})){
+  $field=$spec.field; $prior=$spec.prior; $area=$spec.area
+  if($State.$field){Assert-StateFolder $State.$field $area;continue}
+  $pending=@(Get-StateFolders $area|Where-Object{(Status $_) -ne 'restored'})
+  if(-not $pending.Count){continue}
+  if(-not $State.PSObject.Properties[$prior]){throw "UNRECORDED_TRANSACTION $area. Older suite journal cannot prove ownership; restore upstream transaction manually."}
+  $fresh=@($pending|Where-Object{$_ -notin @($State.$prior)})
+  if($fresh.Count -ne 1 -or $pending[-1] -ne $fresh[0]){throw "AMBIGUOUS_TRANSACTION $area. No files changed."}
+  $journal=Get-Content -LiteralPath (Join-Path $fresh[0] 'state.json') -Raw|ConvertFrom-Json
+  if($journal.game -ne $root){throw "Upstream backup belongs to another game root: $area"}
+  $State.$field=$fresh[0];$adopted=$true
+  Write-Output "RECOVERED_RECORDED_TRANSACTION $area"
+ }
+ if($adopted){Save-Suite $State}
+}
 function Invoke-Acc([string]$Mode){
  $args1=@((Join-Path $acc 'VaMAcceleration\tools\installer.py'),$Mode,'--root',$root)
- if(-not $BC7 -and $Mode -eq 'install'){$args1+='--no-bc7'}
+ if($Mode -eq 'install'){
+  if(-not $BC7){$args1+='--no-bc7'}
+  if($SkipPrebuild){$args1+='--skip-prebuild'}
+  else {
+   $h=[Security.Cryptography.SHA256]::Create()
+   try{$id=[BitConverter]::ToString($h.ComputeHash([Text.Encoding]::UTF8.GetBytes($root.ToLowerInvariant()))).Replace('-','').ToLowerInvariant()}finally{$h.Dispose()}
+   $args1+=@('--prebuild-receipt',(Join-Path $PackageDir ('prebuild-'+$id+'.json')))
+  }
+ }
  & (Join-Path $acc 'VaMAcceleration\runtime\python\python.exe') -u @args1
  if($LASTEXITCODE -ne 0){throw "Acceleration $Mode failed ($LASTEXITCODE). See upstream log."}
 }
@@ -100,7 +150,7 @@ function Restore-Acc($State){
 }
 function Restore-Perf($State){
  if(-not $State.perfBackup -or (Status $State.perfBackup) -eq 'restored'){return}
- if((Status $State.perfBackup) -ne 'installed'){throw 'Unexpected Performance transaction status; inspect upstream state before restoration.'}
+ if((Status $State.perfBackup) -notin @('installed','installing')){throw 'Unexpected Performance transaction status; inspect upstream state before restoration.'}
  $pending=@(Get-StateFolders 'VaMPerformance'|Where-Object{(Status $_) -ne 'restored'}|Sort-Object)
  if(-not $pending.Count -or $pending[-1] -ne $State.perfBackup){throw 'A newer or foreign performance transaction exists. Restore in correct order, manually.'}
  Invoke-Perf 'Restore' $State.perfBackup
@@ -182,12 +232,67 @@ if((Get-Item -LiteralPath $root -Force).Attributes -band [IO.FileAttributes]::Re
 NoReparse (Join-Path $root 'VaMSuiteOptimization') $root
 NoReparse (Join-Path $root 'VaMAcceleration\backups') $root
 NoReparse (Join-Path $root 'VaMPerformance\backups') $root
+$stateFile=Join-Path $root 'VaMSuiteOptimization\state.json'
+NoReparse $stateFile $root
+if($Action -ne 'Restore'){
+ $depCheck=Join-Path $PSScriptRoot 'Check-OptionalDependencies.ps1'
+ if(Test-Path -LiteralPath $depCheck -PathType Leaf){try{& $depCheck -GameRoot $root}catch{Write-Warning "Optional dependency check: $($_.Exception.Message)"}}
+}
+if($Action -eq 'Restore'){
+ if(-not(Test-Path -LiteralPath $stateFile)){throw 'No suite transaction to restore'}
+ $state=Get-Content -LiteralPath $stateFile -Raw|ConvertFrom-Json
+ if($state.gameRoot -ne $root){throw 'Suite backup root mismatch'}
+ if($state.status -eq 'restored'){Write-Output 'SUITE_RESTORE_PASS already restored';exit 0}
+ Resolve-RecordedBackups $state
+ # Restore only the recorded transactions; do not re-stage all payloads.
+ $packagePaths=@{}
+ if($state.accBackup -and (Status $state.accBackup) -ne 'restored'){$packagePaths.acc=Archive $lock.acceleration}
+ if($state.perfBackup -and (Status $state.perfBackup) -ne 'restored'){$packagePaths.perf=Archive $lock.performance}
+ $stage=Join-Path $PackageDir ('restore-'+[guid]::NewGuid().ToString('N'))
+ New-Item -ItemType Directory -Path $stage -Force|Out-Null
+ $acc=Join-Path $stage 'acc';$perf=Join-Path $stage 'perf'
+ if($packagePaths.ContainsKey('acc')){Extract $packagePaths.acc $acc;Stage-InstallerOverlay 'installer.py' (Join-Path $acc 'VaMAcceleration/tools/installer.py')}
+ if($packagePaths.ContainsKey('perf')){Extract $packagePaths.perf $perf;Stage-InstallerOverlay 'Install-Performance.ps1' (Join-Path $perf 'tools/Install-Performance.ps1')}
+ Restore-Adapters $state
+ Restore-Perf $state
+ Restore-Acc $state
+ $state.status='restored';Save-Suite $state
+ Write-Output 'SUITE_RESTORE_PASS. Existing VR route installations were not changed.';exit 0
+}
+# Installed suite check reports journal state without pretending an already patched
+# game is a pristine source. Unknown modified components never become accepted bases.
+if($Action -eq 'Check' -and (Test-Path -LiteralPath $stateFile)){
+ $existing=Get-Content -LiteralPath $stateFile -Raw|ConvertFrom-Json
+ if($existing.gameRoot -ne $root){throw 'Suite backup root mismatch'}
+ if($existing.status -ne 'restored'){
+  if($existing.status -ne 'installed'){throw "Suite transaction status: $($existing.status). Restore before installing."}
+  if(-not $existing.accBackup){throw 'Installed suite journal missing acceleration transaction; restore first.'}
+  foreach($field in 'accBackup','perfBackup'){
+   if(-not $existing.$field){continue}
+   $folder=$existing.$field; $area=if($field -eq 'accBackup'){'VaMAcceleration'}else{'VaMPerformance'}
+   Assert-StateFolder $folder $area; $s=Status $folder
+   Write-Output "RECORDED_TRANSACTION $field status=$s"
+   $expected=if($field -eq 'accBackup'){'complete'}else{'installed'}
+   if($s -ne $expected){throw "Upstream transaction is not fully installed: $field status=$s"}
+  }
+  $qpath=Child $root $lock.quest3Compatibility.path; $qsha=Sha $qpath
+  Write-Output "INSTALLED_QUEST3_SHA256 $qsha"
+  if($qsha -ne $lock.quest3Compatibility.sha256){Write-Warning 'Quest3 payload differs from current release; not approved as an install base.'}
+  $mpath=Child $root $lock.memoryCompatibility.path; $msha=Sha $mpath
+  Write-Output "INSTALLED_MEMORY_SHA256 $msha"
+  if($msha -ne $lock.memoryCompatibility.sha256){Write-Warning 'Memory payload differs from current release; not approved as an install base.'}
+  Write-Output "INSTALLED_SUITE_STATUS_PASS (read-only; not an install/restore integrity guarantee)"
+  exit 0
+ }
+}
 $packagePaths=@{}; $packagePaths.acc=Archive $lock.acceleration; $packagePaths.perf=Archive $lock.performance
 $stage=Join-Path $PackageDir ('stage-'+[guid]::NewGuid().ToString('N'))
 New-Item -ItemType Directory -Path $stage|Out-Null
 $acc=Join-Path $stage 'acc';$perf=Join-Path $stage 'perf'
 Extract $packagePaths.acc $acc
 Extract $packagePaths.perf $perf
+Stage-InstallerOverlay 'installer.py' (Join-Path $acc 'VaMAcceleration/tools/installer.py')
+Stage-InstallerOverlay 'Install-Performance.ps1' (Join-Path $perf 'tools/Install-Performance.ps1')
 $am=Get-Content -LiteralPath (Join-Path $acc 'VaMAcceleration\components.json') -Raw|ConvertFrom-Json
 $pm=Get-Content -LiteralPath (Join-Path $perf 'VaMPerformance\payload.json') -Raw|ConvertFrom-Json
 $common=@{}
@@ -206,18 +311,6 @@ if($overlap -ne 16){throw "Expected 16 same-hash shared files, got $overlap"}
 foreach($p in $am.patches.PSObject.Properties){NoReparse (Child $root $p.Name) $root}
 foreach($p in $am.payload.PSObject.Properties){NoReparse (Child $root $p.Name) $root}
 Write-Output "DEPENDENCY_PASS: Acc+Memory+Quest3TriggerUI once, Performance separate, shared identical=$overlap"
-$stateFile=Join-Path $root 'VaMSuiteOptimization\state.json'
-if($Action -eq 'Restore'){
- if(-not(Test-Path -LiteralPath $stateFile)){throw 'No suite transaction to restore'}
- $state=Get-Content -LiteralPath $stateFile -Raw|ConvertFrom-Json
- if($state.gameRoot -ne $root){throw 'Suite backup root mismatch'}
- if($state.status -eq 'restored'){Write-Output 'SUITE_RESTORE_PASS already restored';exit 0}
- Restore-Adapters $state
- Restore-Perf $state
- Restore-Acc $state
- $state.status='restored';Save-Suite $state
- Write-Output 'SUITE_RESTORE_PASS. Existing VR route installations were not changed.';exit 0
-}
 # Replace the pinned Quest3TriggerUI component only after verifying the upstream archive.
 # Restore continues to use the original transaction journal; no parallel hotloader is installed.
 $qfix=$lock.quest3Compatibility
@@ -235,6 +328,22 @@ $qentry.Value=$qfix.sha256
 $common[$qrel]=$qfix.sha256
 $am|ConvertTo-Json -Depth 30|Set-Content -LiteralPath (Join-Path $acc 'VaMAcceleration\components.json') -Encoding UTF8
 Write-Output "QUEST3_UIASSIST_COMPAT_PASS revision=$($qfix.revision); original acceleration archive unchanged."
+# Exact public 1.8.26 Memory overlay; local 1.8.33 never used here.
+$mfix=$lock.memoryCompatibility
+$mrel=$mfix.path
+$mentry=$am.payload.PSObject.Properties[$mrel]
+if(-not $mentry -or $mentry.Value -ne $mfix.baseSha256 -or $common[$mrel] -ne $mfix.baseSha256){throw 'Memory compatibility base hash mismatch'}
+if(@($pm.files|Where-Object{$_.path -eq $mrel}).Count -ne 0){throw 'Memory compatibility target overlaps Performance payload'}
+$msrc=Child $PSScriptRoot $mfix.file
+if((Sha $msrc) -ne $mfix.sha256){throw 'Memory compatibility overlay hash mismatch'}
+$mdest=Child (Join-Path $acc 'VaMAcceleration/payload') $mrel
+if((Sha $mdest) -ne $mfix.baseSha256){throw 'Memory compatibility staged base mismatch'}
+Copy-Item -LiteralPath $msrc -Destination $mdest -Force
+if((Sha $mdest) -ne $mfix.sha256){throw 'Memory compatibility copy failed'}
+$mentry.Value=$mfix.sha256
+$common[$mrel]=$mfix.sha256
+$am|ConvertTo-Json -Depth 30|Set-Content -LiteralPath (Join-Path $acc 'VaMAcceleration/components.json') -Encoding UTF8
+Write-Output "MEMORY_IDLE_GC_COMPAT_PASS revision=$($mfix.revision); original acceleration archive unchanged."
 
 # Upstream Acc installer always prepares caches and may apply its known, hash-matched Naturalis package edits.
 # Default NO BC7; external cache requires an explicit flag.
@@ -282,15 +391,16 @@ foreach($p in $pm.files){
  if($sha -and $sha -ne $p.sha256){throw "Existing differing component: $($p.path)"}
 }
 Stage-QuestData
-Invoke-Acc 'check'
-Write-Output "OPTIMIZATION_CHECK_PASS profile=$Profile no-game-write=1 runtime-not-tested=1"
+# Install performs its own worker preflight. Static Check is deliberately cheap:
+# no upstream worker/caches/transaction scan or game writes.
+Write-Output "OPTIMIZATION_CHECK_PASS profile=$Profile no-game-write=1 runtime-not-tested=1 worker-not-tested=1"
 if($Action -eq 'Check'){exit 0}
 if(Test-Path -LiteralPath $stateFile){
  $old=Get-Content -LiteralPath $stateFile -Raw|ConvertFrom-Json
  if($old.status -ne 'restored'){throw 'A suite transaction is already installed or incomplete; restore first.'}
 }
-$state=[pscustomobject]@{gameRoot=$root;profile=$Profile;performance=(-not $SkipPerformance);status='installing';accBackup=$null;perfBackup=$null;adapters=@();started=(Get-Date -Format o)}
 $ab=@(Get-StateFolders 'VaMAcceleration');$pb=@(Get-StateFolders 'VaMPerformance')
+$state=[pscustomobject]@{gameRoot=$root;profile=$Profile;performance=(-not $SkipPerformance);status='installing';accBackup=$null;perfBackup=$null;accBefore=$ab;perfBefore=$pb;adapters=@();started=(Get-Date -Format o)}
 Save-Suite $state
 try{
  Invoke-Acc 'install'
