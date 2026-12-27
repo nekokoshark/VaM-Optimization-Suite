@@ -1,6 +1,6 @@
 # 图形安装器（VaM 1.22.0.13）
 
-下载 [VaM-Optimization-Suite-Installer-v0.2.7-preview.exe](https://github.com/nekokoshark/VaM-Optimization-Suite/releases/download/v0.2.7-preview/VaM-Optimization-Suite-Installer-v0.2.7-preview.exe)（约 71 MB），校验 [v0.2.7-preview Release](https://github.com/nekokoshark/VaM-Optimization-Suite/releases/tag/v0.2.7-preview) 提供的 SHA-256；该页面同时列出完整功能依赖清单。Windows x64、.NET Framework 4.5+。这是未做代码签名的预览版，可从仓库中的 `Installer.cs` 与 `Build-Installer.py` 自行构建。不要关闭系统安全保护。
+下载 [VaM-Optimization-Suite-Installer-v0.2.8-preview.exe](https://github.com/nekokoshark/VaM-Optimization-Suite/releases/download/v0.2.8-preview/VaM-Optimization-Suite-Installer-v0.2.8-preview.exe)（约 71 MB），校验 [v0.2.8-preview Release](https://github.com/nekokoshark/VaM-Optimization-Suite/releases/tag/v0.2.8-preview) 提供的 SHA-256；该页面同时列出完整功能依赖清单。Windows x64、.NET Framework 4.5+。这是未做代码签名的预览版，可从仓库中的 `Installer.cs` 与 `Build-Installer.py` 自行构建。不要关闭系统安全保护。
 
 ## 新界面
 
@@ -37,3 +37,6 @@ python .\installer\Build-Installer.py
 - 预构建缓存可关闭。长时间工作时持续显示阶段与心跳；预构建报告失败时先确认原始资源路径，不把失败的缓存当成已完成。
 - Performance 配置仅因 UTF-8 BOM / 换行表现变化时仍可按记录恢复；实际配置内容变更或未知 DLL 仍保留原有严格冲突防护。
 - 检查模式属于静态预检，不代表真实头显或核心插件已通过运行测试。已安装检查展示事务状态；恢复按原事务处理。
+## 0.2.8 安装事务提速
+
+每次事务写入/恢复仍检查所有 VaM 相关进程是否已退出；进程枚举改为 Windows 原生 Toolhelp 快照，不再反复启动 tasklist.exe。API 异常时拒绝写入，识别 VaM.exe、VaMSteamVR.exe 与 VaMOpenXR.exe，不误拦截相似名称。实际独立测试中单次进程检查中位数约 3281 ms → 44 ms；无大型资源库、关闭预构建缓存的完整核心夹具安装约 7.7 s，恢复约 4.0 s。真实用户的资源扫描、哈希校验、预构建和磁盘写入仍需实际时间，不保证同样的总体倍数。

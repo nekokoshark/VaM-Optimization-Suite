@@ -1,10 +1,9 @@
 """Offline installer for the frozen VaM 1.8.26 acceleration set (Windows x64)."""
 from __future__ import annotations
 import argparse
-import csv
 import ctypes
+from ctypes import wintypes
 import hashlib
-import io
 import json
 import os
 from pathlib import Path
@@ -52,11 +51,77 @@ def preserve_version(p: Path, saved: Path, digest: str) -> None:
             if os.path.exists(name): os.unlink(name)
     if sha(saved) != digest or sha(p) != digest: raise RuntimeError('Preservation hash mismatch')
 
+# Toolhelp process enumeration is the documented Windows snapshot API. Keep a
+# fresh snapshot for each existing transaction guard; only the API binding is reused.
+# Avoid spawning a new tasklist.exe at every file write and every restore row.
+class PROCESSENTRY32W(ctypes.Structure):
+    _fields_ = [
+        ('dwSize', wintypes.DWORD), ('cntUsage', wintypes.DWORD),
+        ('th32ProcessID', wintypes.DWORD), ('th32DefaultHeapID', ctypes.c_size_t),
+        ('th32ModuleID', wintypes.DWORD), ('cntThreads', wintypes.DWORD),
+        ('th32ParentProcessID', wintypes.DWORD), ('pcPriClassBase', wintypes.LONG),
+        ('dwFlags', wintypes.DWORD), ('szExeFile', wintypes.WCHAR * 260),
+    ]
+
+
+TH32CS_SNAPPROCESS = 0x00000002
+ERROR_NO_MORE_FILES = 18
+INVALID_HANDLE_VALUE = ctypes.c_void_p(-1).value
+GAME_PROCESS_NAMES = frozenset(('vam.exe', 'vamsteamvr.exe', 'vamopenxr.exe'))
+_toolhelp = None
+
+
+def toolhelp_api():
+    global _toolhelp
+    if _toolhelp is None:
+        # use_last_error retains the thread's Win32 error for ctypes.get_last_error().
+        api = ctypes.WinDLL('kernel32.dll', use_last_error=True)
+        api.CreateToolhelp32Snapshot.argtypes = [wintypes.DWORD, wintypes.DWORD]
+        api.CreateToolhelp32Snapshot.restype = wintypes.HANDLE
+        for call in (api.Process32FirstW, api.Process32NextW):
+            call.argtypes = [wintypes.HANDLE, ctypes.POINTER(PROCESSENTRY32W)]
+            call.restype = wintypes.BOOL
+        api.CloseHandle.argtypes = [wintypes.HANDLE]
+        api.CloseHandle.restype = wintypes.BOOL
+        _toolhelp = api
+    return _toolhelp
+
+
+def process_snapshot_names(api=None) -> set[str]:
+    if api is None:
+        api = toolhelp_api()
+    # A failed snapshot or a partial scan is not evidence that the game is closed.
+    handle = api.CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS, 0)
+    if handle in (None, 0, INVALID_HANDLE_VALUE):
+        raise ctypes.WinError(ctypes.get_last_error())
+    try:
+        entry = PROCESSENTRY32W()
+        entry.dwSize = ctypes.sizeof(entry)
+        if not api.Process32FirstW(handle, ctypes.byref(entry)):
+            raise ctypes.WinError(ctypes.get_last_error())
+        names = set()
+        while True:
+            names.add(entry.szExeFile.casefold())
+            if not api.Process32NextW(handle, ctypes.byref(entry)):
+                error = ctypes.get_last_error()
+                if error != ERROR_NO_MORE_FILES:
+                    raise ctypes.WinError(error)
+                break
+        return names
+    finally:
+        if not api.CloseHandle(handle):
+            raise ctypes.WinError(ctypes.get_last_error())
+
+
 def game_stopped() -> None:
-    # Global check: deliberately stops also when another VaM installation is running.
-    r = subprocess.run(['tasklist.exe', '/FO', 'CSV', '/NH'], capture_output=True, check=True)
-    if any(row and row[0].casefold() == 'vam.exe' for row in csv.reader(io.StringIO(r.stdout.decode('mbcs')))):
-        raise RuntimeError('GAME_RUNNING: exit VaM normally before running this tool')
+    # Global, exact, case-insensitive names: deliberately refuse even if a
+    # different installation is running; similarly named helpers aren't matches.
+    try:
+        running = GAME_PROCESS_NAMES.intersection(process_snapshot_names())
+    except Exception as error:
+        raise RuntimeError('PROCESS_SNAPSHOT_FAILED: cannot confirm VaM is stopped; no writes allowed') from error
+    if running:
+        raise RuntimeError('GAME_RUNNING: exit VaM normally before running this tool (' + ', '.join(sorted(running)) + ')')
 
 def cache_root(game: Path) -> Path:
     prefs = json_read(game / 'prefs.json') if (game / 'prefs.json').is_file() else {}

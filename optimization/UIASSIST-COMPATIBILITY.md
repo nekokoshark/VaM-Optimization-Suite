@@ -65,3 +65,9 @@ UI Assist 主插件通常从 Saves/PluginData/JayJayWon/UIAssist/default.1.uiap 
 优化安装器会只读检查游戏 AddonPackages 中是否存在 UI Assist 和 AtomStorablesCatalogue 包，且不会替用户下载付费内容或修改第三方设置。UI Assist 需要在 VaM 的 Session Plugins → Add Plugin 中选择其 UIAssist.cslist 并启用，只有含 ACE 功能且接口兼容的版本才能打开增强服装编辑器。已找到 VAR 不代表运行中的插件已加载。
 
 如遇界面缺失或兼容问题，在源码包 optimization 目录运行 Check-Q3Compatibility.bat，选择 VaM 根目录。它输出目标程序集版本、当前 Q3 payload 的 SHA-256、人物坞数量、本地人物预设及缩略图数量、近期日志错误/ACE 界面标记、可选依赖存在状态。不输出人物文件名、原始日志内容或第三方插件配置。近期日志只能说明历史执行情况，不能取代实机测试。
+## 0.2.8 诊断细化
+
+- Q3 cfg 中的 [Diagnostics] DiagnosticLevel = Off / Normal / Verbose（Normal 为默认）。常规诊断日志可降噪，关键错误和无响应观察仍保留。
+- Q3 独立长帧看门狗在持续无主线程进展 5、15、30 秒时写入有限的记录，区分忙计算、低 CPU 等待及未知，并在恢复时记录，不自动退出游戏。日志在 BepInEx/config/Quest3TriggerUI.longframe-watch.log；低 CPU 记录并不能直接证明死锁。
+- Check-Q3Compatibility.bat 显示诊断等级及有限的看门狗分类计数，不输出完整日志或预设路径。
+- 若怀疑在 Q3 初始化前挂起，可手动运行 Watch-VaMStartup.bat 并指定游戏目录，再正常启动 VaM。它只观察对应进程 CPU、I/O、日志是否推进，默认观察五分钟；不注入、不终止游戏、不改写游戏或用户设置。

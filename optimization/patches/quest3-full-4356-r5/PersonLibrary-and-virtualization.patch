@@ -1,0 +1,1318 @@
+--- /dev/null
++++ b/PersonPresetLibraryData.cs
+@@ -0,0 +1,368 @@
++// Pure local person library metadata and background index. No Unity API here.
++using System;
++using System.Collections.Generic;
++using System.Globalization;
++using System.IO;
++using System.Text;
++using System.Threading;
++
++namespace Quest3TriggerUI
++{
++    internal sealed class PersonPresetMetadata
++    {
++        private readonly string _path;
++        private List<string> _groups = new List<string>();
++        private Dictionary<string, HashSet<string>> _members =
++            new Dictionary<string, HashSet<string>>(StringComparer.OrdinalIgnoreCase);
++        private Dictionary<string, long> _recent =
++            new Dictionary<string, long>(StringComparer.OrdinalIgnoreCase);
++
++        internal PersonPresetMetadata(string path)
++        {
++            _path = path;
++            if (!File.Exists(path)) return;
++            string[] lines = File.ReadAllLines(path, Encoding.UTF8);
++            if (lines.Length == 0 || lines[0] != "#Q3-person-library-v1")
++                throw new InvalidDataException("Unknown person library metadata format.");
++            foreach (string line in lines)
++            {
++                if (line.Length == 0 || line[0] == '#') continue;
++                string[] entry = line.Split('\t');
++                if (entry.Length == 2 && entry[0] == "G")
++                {
++                    string group = ValidateName(Decode(entry[1]));
++                    if (_members.ContainsKey(group)) throw new InvalidDataException("Duplicate group.");
++                    _groups.Add(group);
++                    _members.Add(group, new HashSet<string>(StringComparer.OrdinalIgnoreCase));
++                }
++                else if (entry.Length == 3 && entry[0] == "M")
++                {
++                    string group = Decode(entry[1]), key = Key(Decode(entry[2]));
++                    HashSet<string> paths;
++                    if (!_members.TryGetValue(group, out paths) || key.Length == 0)
++                        throw new InvalidDataException("Unknown group/path.");
++                    paths.Add(key);
++                }
++                else if (entry.Length == 3 && entry[0] == "R")
++                {
++                    string key = Key(Decode(entry[1])); long ticks;
++                    if (key.Length == 0 || !long.TryParse(entry[2], NumberStyles.None,
++                        CultureInfo.InvariantCulture, out ticks) || ticks <= 0 || ticks > DateTime.MaxValue.Ticks)
++                        throw new InvalidDataException("Invalid submitted timestamp.");
++                    _recent[key] = ticks;
++                }
++                else throw new InvalidDataException("Unknown person library record.");
++            }
++        }
++        internal static string Key(string path) { return (path ?? "").Replace('\\', '/').Trim(); }
++        private static string Encode(string value)
++        { return Convert.ToBase64String(Encoding.UTF8.GetBytes(value)); }
++        private static string Decode(string value)
++        { return Encoding.UTF8.GetString(Convert.FromBase64String(value)); }
++        private static string ValidateName(string name)
++        {
++            name = (name ?? "").Trim();
++            if (name.Length == 0 || name.Length > 60)
++                throw new ArgumentException("Group name must be 1-60 characters.");
++            return name;
++        }
++
++        internal string[] Groups() { return _groups.ToArray(); }
++        internal bool HasGroup(string group) { return !string.IsNullOrEmpty(group) && _members.ContainsKey(group); }
++        internal bool Contains(string group, string path)
++        {
++            HashSet<string> paths;
++            return !string.IsNullOrEmpty(group) && _members.TryGetValue(group, out paths) && paths.Contains(Key(path));
++        }
++        internal long LastSubmitted(string path)
++        { long ticks; return _recent.TryGetValue(Key(path), out ticks) ? ticks : 0; }
++
++        private Dictionary<string, HashSet<string>> CopyMembers()
++        {
++            var copy = new Dictionary<string, HashSet<string>>(StringComparer.OrdinalIgnoreCase);
++            foreach (var kv in _members)
++                copy.Add(kv.Key, new HashSet<string>(kv.Value, StringComparer.OrdinalIgnoreCase));
++            return copy;
++        }
++        private Dictionary<string,long> CopyRecent()
++        { return new Dictionary<string,long>(_recent, StringComparer.OrdinalIgnoreCase); }
++
++        private void Commit(List<string> groups, Dictionary<string, HashSet<string>> members,
++            Dictionary<string,long> recent)
++        {
++            List<string> lines = new List<string> { "#Q3-person-library-v1" };
++            foreach (string g in groups)
++            {
++                lines.Add("G\t" + Encode(g));
++                var paths = new List<string>(members[g]); paths.Sort(StringComparer.OrdinalIgnoreCase);
++                foreach (string p in paths) lines.Add("M\t" + Encode(g) + "\t" + Encode(p));
++            }
++            var recentPaths = new List<string>(recent.Keys); recentPaths.Sort(StringComparer.OrdinalIgnoreCase);
++            foreach (string p in recentPaths)
++                lines.Add("R\t" + Encode(p) + "\t" + recent[p].ToString(CultureInfo.InvariantCulture));
++            string temporary = _path + "." + Guid.NewGuid().ToString("N") + ".tmp";
++            try
++            {
++                File.WriteAllLines(temporary, lines.ToArray(), new UTF8Encoding(false));
++                if (File.Exists(_path)) File.Replace(temporary, _path, null);
++                else File.Move(temporary, _path);
++            }
++            finally { if (File.Exists(temporary)) File.Delete(temporary); }
++            // The in-memory state only changes once persistent metadata commits.
++            _groups = groups; _members = members; _recent = recent;
++        }
++
++        internal string CreateGroup(string name)
++        {
++            string g = ValidateName(name);
++            if (HasGroup(g)) throw new InvalidOperationException("Group already exists.");
++            var groups = new List<string>(_groups); groups.Add(g);
++            var members = CopyMembers(); members.Add(g, new HashSet<string>(StringComparer.OrdinalIgnoreCase));
++            Commit(groups,members,CopyRecent()); return g;
++        }
++        internal string RenameGroup(string group, string name)
++        {
++            if (!HasGroup(group)) throw new InvalidOperationException("Group not found.");
++            string g = ValidateName(name);
++            if (!string.Equals(group,g,StringComparison.OrdinalIgnoreCase) && HasGroup(g))
++                throw new InvalidOperationException("Group already exists.");
++            var groups = new List<string>(_groups);
++            int ix = groups.FindIndex(delegate(string n) { return string.Equals(n,group,StringComparison.OrdinalIgnoreCase); });
++            groups[ix] = g;
++            var members = CopyMembers(); HashSet<string> set = members[group];
++            members.Remove(group); members.Add(g,set);
++            Commit(groups,members,CopyRecent()); return g;
++        }
++        internal void DeleteGroup(string group)
++        {
++            if (!HasGroup(group)) throw new InvalidOperationException("Group not found.");
++            var groups = new List<string>(_groups);
++            groups.RemoveAll(delegate(string n) { return string.Equals(n,group,StringComparison.OrdinalIgnoreCase); });
++            var members = CopyMembers(); members.Remove(group);
++            Commit(groups,members,CopyRecent());
++        }
++        internal bool Toggle(string group, string path)
++        {
++            if (!HasGroup(group)) throw new InvalidOperationException("Group not found.");
++            string key = Key(path);
++            if (key.Length == 0) throw new ArgumentException("Empty preset path.");
++            var members = CopyMembers(); bool added = members[group].Add(key);
++            if (!added) members[group].Remove(key);
++            Commit(new List<string>(_groups),members,CopyRecent()); return added;
++        }
++        internal void MarkSubmitted(string path, long ticks)
++        {
++            string key = Key(path);
++            if (key.Length == 0 || ticks <= 0 || ticks > DateTime.MaxValue.Ticks) return;
++            var recent = CopyRecent(); recent[key] = ticks;
++            Commit(new List<string>(_groups),CopyMembers(),recent);
++        }
++        private static string Rebase(string path, string oldPath, string newPath, bool directory)
++        {
++            if (string.Equals(path, oldPath, StringComparison.OrdinalIgnoreCase)) return newPath;
++            if (directory && path.StartsWith(oldPath + "/", StringComparison.OrdinalIgnoreCase))
++                return newPath + path.Substring(oldPath.Length);
++            return path;
++        }
++        internal void MovePath(string source,string destination,bool directory)
++        {
++            string oldPath = Key(source).TrimEnd('/'), newPath = Key(destination).TrimEnd('/');
++            if (oldPath.Length == 0 || newPath.Length == 0 || oldPath == newPath) return;
++            bool changed = false;
++            var members = CopyMembers();
++            foreach (string g in _groups)
++            {
++                var next = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
++                foreach (string p in members[g])
++                {
++                    string n = Rebase(p,oldPath,newPath,directory); changed |= n != p; next.Add(n);
++                }
++                members[g] = next;
++            }
++            var recent = new Dictionary<string,long>(StringComparer.OrdinalIgnoreCase);
++            foreach (var kv in _recent)
++            {
++                string n = Rebase(kv.Key,oldPath,newPath,directory); changed |= n != kv.Key;
++                long previous; if (!recent.TryGetValue(n,out previous) || previous < kv.Value) recent[n] = kv.Value;
++            }
++            if (changed) Commit(new List<string>(_groups),members,recent);
++        }
++    }
++
++    internal sealed class PersonLibrarySnapshot
++    {
++        internal readonly string Root;
++        internal readonly List<string> Paths;
++        internal readonly Dictionary<string,DateTime> Times;
++        internal readonly long Version;
++        internal PersonLibrarySnapshot(string root, Dictionary<string,DateTime> times,long version)
++        {
++            Root=root; Times=times; Version=version;
++            Paths=new List<string>(times.Keys); Paths.Sort(StringComparer.OrdinalIgnoreCase);
++        }
++    }
++
++    // All directory listing and mtime IO occurs on the thread pool.
++    // Watcher events are coalesced by path; a full walk only on first index,
++    // directory changes / watcher failure and a slow reconciliation fallback.
++    internal sealed class PersonLibraryIndex : IDisposable
++    {
++        private readonly object _gate=new object();
++        private readonly string _gameRoot,_directory,_relativeRoot;
++        private readonly HashSet<string> _changes=new HashSet<string>(StringComparer.OrdinalIgnoreCase);
++        private bool _disposed,_running,_full=true;
++        private DateTime _lastFull=DateTime.MinValue, _retryAfter=DateTime.MinValue;
++        private PersonLibrarySnapshot _snapshot;
++        private FileSystemWatcher _watcher;
++        private string _lastError;
++        private long _version;
++
++        internal PersonLibraryIndex(string gameRoot,string directory)
++        {
++            _gameRoot=Path.GetFullPath(gameRoot).TrimEnd(Path.DirectorySeparatorChar,Path.AltDirectorySeparatorChar);
++            _directory=Path.GetFullPath(directory);
++            if (!_directory.StartsWith(_gameRoot+Path.DirectorySeparatorChar,StringComparison.OrdinalIgnoreCase))
++                throw new ArgumentException("Person library outside game root.");
++            _relativeRoot=Relative(_directory).TrimEnd('/')+"/";
++        }
++        private string Relative(string path)
++        { return path.Substring(_gameRoot.Length+1).Replace('\\','/'); }
++        private bool IsPreset(string path)
++        {
++            return path.EndsWith(".vap",StringComparison.OrdinalIgnoreCase) &&
++                !Path.GetFileName(path).Equals("Preset_Base_CFusionerCache.vap",StringComparison.OrdinalIgnoreCase);
++        }
++        private bool UnderDirectory(string path)
++        { return path.StartsWith(_directory.TrimEnd(Path.DirectorySeparatorChar,Path.AltDirectorySeparatorChar)+Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase); }
++        private void Queue(string path,bool structural)
++        {
++            lock(_gate)
++            {
++                if(_disposed)return;
++                if(IsPreset(path)&&UnderDirectory(path)) _changes.Add(path);
++                else if(structural && UnderDirectory(path))
++                {
++                    // Directory creation/removal changes an entire subtree;
++                    // sidecar jpg/cache writes don't invalidate the VAP index.
++                    if(Directory.Exists(path)) _full=true;
++                    else if(_snapshot!=null)
++                    {
++                        string prefix=Relative(path).TrimEnd('/')+"/";
++                        foreach(string key in _snapshot.Paths)
++                            if(key.StartsWith(prefix,StringComparison.OrdinalIgnoreCase)){_full=true;break;}
++                    }
++                }
++                if(_changes.Count>4096){_changes.Clear();_full=true;}
++            }
++        }
++        private void Changed(object sender,FileSystemEventArgs e)
++        { Queue(e.FullPath,e.ChangeType!=WatcherChangeTypes.Changed); }
++        private void Renamed(object sender,RenamedEventArgs e)
++        { Queue(e.OldFullPath,true); Queue(e.FullPath,true); }
++        private void Failed(object sender,ErrorEventArgs e)
++        { lock(_gate){if(!_disposed)_full=true;} }
++
++        private void EnsureWatcher()
++        {
++            if(_watcher!=null)return;
++            FileSystemWatcher w=new FileSystemWatcher(_directory);
++            w.IncludeSubdirectories=true;
++            w.NotifyFilter=NotifyFilters.FileName|NotifyFilters.DirectoryName|NotifyFilters.LastWrite;
++            w.Changed+=Changed;w.Created+=Changed;w.Deleted+=Changed;w.Renamed+=Renamed;w.Error+=Failed;
++            lock(_gate)
++            {
++                if(_disposed){w.Dispose();return;}
++                try {w.EnableRaisingEvents=true; _watcher=w;}
++                catch {w.Dispose();throw;}
++            }
++        }
++
++        internal void Request(bool force)
++        {
++            lock(_gate)
++            {
++                if(_disposed)return;
++                if(force){_full=true;_retryAfter=DateTime.MinValue;}
++                if(_running||DateTime.UtcNow<_retryAfter)return;
++                if((DateTime.UtcNow-_lastFull).TotalSeconds>=60)_full=true;
++                if(!_full&&_changes.Count==0)return;
++                _running=true;
++                ThreadPool.QueueUserWorkItem(Work);
++            }
++        }
++        internal PersonLibrarySnapshot Snapshot
++        {get {lock(_gate){return _snapshot;}}}
++        internal string ConsumeError()
++        {lock(_gate){string e=_lastError;_lastError=null;return e;}}
++
++        private void Work(object unused)
++        {
++            bool full; string[] changes; PersonLibrarySnapshot previous;
++            lock(_gate)
++            {
++                if(_disposed){_running=false;return;}
++                full=_full||_snapshot==null;_full=false;
++                changes=new List<string>(_changes).ToArray();_changes.Clear();previous=_snapshot;
++            }
++            try
++            {
++                if(!Directory.Exists(_directory))throw new DirectoryNotFoundException("Person library unavailable.");
++                // A watcher is an optimization, not a prerequisite for
++                // a background scan (e.g. unsupported network storage).
++                try { EnsureWatcher(); } catch { full=true; }
++                Dictionary<string,DateTime> next = full
++                    ? Scan()
++                    : new Dictionary<string,DateTime>(previous.Times,StringComparer.OrdinalIgnoreCase);
++                if(!full)
++                    foreach(string f in changes)
++                    {
++                        string key=Relative(f);
++                        if(File.Exists(f))next[key]=File.GetLastWriteTimeUtc(f);
++                        else next.Remove(key);
++                    }
++                lock(_gate)
++                {
++                    if(_disposed)return;
++                    if(full)_lastFull=DateTime.UtcNow;
++                    if(previous==null||!Same(previous.Times,next))
++                        _snapshot=new PersonLibrarySnapshot(_relativeRoot,next,++_version);
++                    _lastError=null;
++                }
++            }
++            catch(Exception ex)
++            {
++                lock(_gate){if(!_disposed){_lastError=ex.Message;_full=true;_retryAfter=DateTime.UtcNow.AddSeconds(10);}}
++            }
++            finally{lock(_gate){_running=false;}}
++        }
++
++        private Dictionary<string,DateTime> Scan()
++        {
++            var next=new Dictionary<string,DateTime>(StringComparer.OrdinalIgnoreCase);
++            var todo=new Stack<string>();todo.Push(_directory);
++            while(todo.Count>0)
++            {
++                lock(_gate){if(_disposed)return next;}
++                string here=todo.Pop();
++                foreach(string f in Directory.GetFiles(here,"*.vap",SearchOption.TopDirectoryOnly))
++                    if(IsPreset(f))next[Relative(f)]=File.GetLastWriteTimeUtc(f);
++                foreach(string d in Directory.GetDirectories(here))
++                    if((File.GetAttributes(d)&FileAttributes.ReparsePoint)==0)todo.Push(d);
++            }
++            return next;
++        }
++        private static bool Same(Dictionary<string,DateTime> a,Dictionary<string,DateTime> b)
++        {
++            if(a.Count!=b.Count)return false;
++            foreach(var kv in a){DateTime t;if(!b.TryGetValue(kv.Key,out t)||t!=kv.Value)return false;}
++            return true;
++        }
++        public void Dispose()
++        {
++            FileSystemWatcher w;
++            lock(_gate){if(_disposed)return;_disposed=true;w=_watcher;_watcher=null;_changes.Clear();}
++            if(w!=null)w.Dispose();
++        }
++    }
++}
++
+--- a/UiAssistClothingPresets.cs
++++ b/UiAssistClothingPresets.cs
+@@ -222,2 +222,3 @@
+         {
++            if (_pdTab == 0 && _pdGroupEdit) { Log("请先结束分组编辑。"); return; }
+             SuperController sc = SuperController.singleton;
+@@ -267,2 +268,3 @@
+         {
++            if (_pdTab == 0 && _pdGroupEdit) { Log("请先结束分组编辑。"); return; }
+             if (WardrobeSinglePicker()) return;
+@@ -317,2 +319,3 @@
+         {
++            if (_pdTab == 0 && _pdGroupEdit) { Log("请先结束分组编辑。");return; }
+             if (_pdTab == 0 && !Q3UiPolicy.EnablePersonPresetSave)
+--- a/UiAssistDockDelete.cs
++++ b/UiAssistDockDelete.cs
+@@ -13,2 +13,3 @@
+         {
++            if (_pdTab==0 && _pdGroupEdit) { Log("请先结束分组编辑。"); return; }
+             if (_pdTab == 2 && _dockMode == 1 && _wardrobe != null) { _wardrobe.ToggleSelection(); return; }
+--- a/UiAssistDockReuse.cs
++++ b/UiAssistDockReuse.cs
+@@ -165,2 +165,7 @@
+             _pdKeptCells.Add(tag);
++            if (PdVirtualActive())
++            {
++                PlacePdVirtualCell(tag, _pdCellPosition++);
++                return;
++            }
+             if (tag.transform.GetSiblingIndex() != _pdCellPosition)
+@@ -474,3 +479,3 @@
+             tag.Thumb.color = cached != null ? Color.white : new Color(0.25f, 0.25f, 0.3f, 1f);
+-            if (!DockCellVisible(tag.transform.GetSiblingIndex(),
++            if (!DockCellVisible(PdLogicalIndex(tag),
+                 PdCellH, _pdScrollY, PdGridH)) return;
+@@ -503,3 +508,3 @@
+                 if (tag != null && _pdKeptCells.Contains(tag) &&
+-                    tag.gameObject.activeSelf && DockCellVisible(tag.transform.GetSiblingIndex(),
++                    tag.gameObject.activeSelf && DockCellVisible(PdLogicalIndex(tag),
+                         PdCellH, _pdScrollY, PdGridH))
+--- a/UiAssistDockScroll.cs
++++ b/UiAssistDockScroll.cs
+@@ -77,2 +77,4 @@
+                 UpdateDockScrollbar(1);
++                if (PdVirtualActive() && moved)
++                    SyncPdVirtualRange(PdBuildPerTick, false);
+                 PumpVisiblePdVisuals();
+@@ -253,3 +255,3 @@
+                 if (tag == null || tag.Bg == null) continue;
+-                bool vis = DockCellVisible(tag.transform.GetSiblingIndex(),
++                bool vis = DockCellVisible(PdLogicalIndex(tag),
+                     PdCellH, _pdScrollY, PdGridH);
+@@ -281,3 +283,3 @@
+                 if (tag != null && DockCellVisible(
+-                    tag.transform.GetSiblingIndex(),
++                    PdLogicalIndex(tag),
+                     PdCellH, _pdScrollY, PdGridH))
+--- a/UiAssistPdSearch.cs
++++ b/UiAssistPdSearch.cs
+@@ -86,2 +86,3 @@
+ 
++
+     internal static partial class UiAssistHudLink
+@@ -96,2 +97,19 @@
+             new Dictionary<string, DateTime>(StringComparer.OrdinalIgnoreCase);
++        private static PersonLibraryIndex _pdLibraryIndex;
++        private static long _pdLibraryVersion;
++        private static bool _pdLibraryForce;
++        private static DateTime _pdLastIndexErrorAt;
++        private static float _pdSearchDirtyAt, _pdSearchRetryAt;
++        private static bool _pdRecentDirty;
++        private static InputField _pdSearchInput;
++        private static Text _pdSortLabel, _pdLibraryLabel, _pdGroupButtonLabel;
++        private static PersonPresetMetadata _pdPersonMetadata;
++        private static bool _pdMetadataFailed;
++        private static string _pdGroup = "";
++        private static bool _pdGroupEdit;
++        private static GameObject _pdGroupPanel;
++        private static InputField _pdGroupNameInput;
++        private static Text _pdGroupStatus, _pdGroupCurrent;
++        private static string _pdPendingDeleteGroup;
++
+         private static bool PdLibraryMode
+@@ -99,12 +117,28 @@
+         private static bool PdSearchViewActive
+-        { get { return _pdTab == 0 && (PdLibraryMode || _pdSearchSort != 0 || _pdSearchQuery.Length > 0); } }
+-
+-        private static void CreatePdSearchRow(float y)
+-        {
+-            GameObject row = new GameObject("PdSearch", typeof(RectTransform));
++        { get { return _pdTab == 0 && (PdLibraryMode || _pdSearchSort != 0 || _pdSearchQuery.Length > 0 ||
++                _pdGroupEdit || !string.IsNullOrEmpty(_pdGroup)); } }
++
++        private static PersonPresetMetadata GetPdPersonMetadata()
++        {
++            if (_pdPersonMetadata == null && !_pdMetadataFailed)
++            {
++                try { _pdPersonMetadata = new PersonPresetMetadata(Path.Combine(Paths.ConfigPath,
++                    "Quest3TriggerUI.person-library.tsv")); }
++                catch (Exception ex)
++                {
++                    _pdMetadataFailed = true;
++                    Log("人物分组/最近提交索引无法读取，保留原文件：" + ex.Message);
++                }
++            }
++            return _pdPersonMetadata;
++        }
++
++        private static InputField MakePdInput(Transform parent, string name,
++            Vector2 position, Vector2 size, string placeholder, int limit)
++        {
++            GameObject row = new GameObject(name, typeof(RectTransform));
+             RectTransform rect = (RectTransform)row.transform;
+-            rect.SetParent(_pdTabStrip, false);
++            rect.SetParent(parent, false);
+             rect.anchorMin = rect.anchorMax = rect.pivot = new Vector2(0f, 1f);
+-            rect.anchoredPosition = new Vector2(0f, -y);
+-            rect.sizeDelta = new Vector2(PdStripW, FavTagRowH);
++            rect.anchoredPosition = position; rect.sizeDelta = size;
+             Image bg = row.AddComponent<Image>(); bg.color = new Color(.16f, .17f, .22f, 1f);
+@@ -117,3 +151,3 @@
+             text.fontSize = 14; text.color = Color.white; text.alignment = TextAnchor.MiddleLeft;
+-            text.raycastTarget = false;
++            text.raycastTarget = false; text.supportRichText = false;
+             Text hint = new GameObject("Placeholder", typeof(RectTransform)).AddComponent<Text>();
+@@ -122,3 +156,3 @@
+             hint.rectTransform.offsetMin = new Vector2(4f, 0f); hint.rectTransform.offsetMax = new Vector2(-4f, 0f);
+-            hint.font = text.font; hint.fontSize = 12; hint.color = Color.gray; hint.text = "人名/拼音";
++            hint.font = text.font; hint.fontSize = 12; hint.color = Color.gray; hint.text = placeholder;
+             hint.raycastTarget = false;
+@@ -126,3 +160,11 @@
+             input.targetGraphic = bg; input.textComponent = text; input.placeholder = hint;
+-            input.lineType = InputField.LineType.SingleLine; input.characterLimit = 100;
++            input.lineType = InputField.LineType.SingleLine; input.characterLimit = limit;
++            return input;
++        }
++
++        private static void CreatePdSearchRow(float y)
++        {
++            InputField input = MakePdInput(_pdTabStrip, "PdSearch", new Vector2(0f,-y),
++                new Vector2(PdStripW, FavTagRowH), "人名/拼音", 100);
++            _pdSearchInput = input;
+             input.text = _pdSearchQuery;
+@@ -131,3 +173,4 @@
+                 _pdSearchQuery = (value ?? "").Trim().ToLowerInvariant();
+-                if (_pdTab == 0) InvalidatePdSearchView();
++                _pdSearchDirtyAt = Time.unscaledTime + .15f;
++                _pdSearchRetryAt = Time.unscaledTime + 1f;
+             });
+@@ -135,7 +178,17 @@
+ 
++        private static void ClearPdSearch()
++        {
++            if (_pdTab != 0) return;
++            _pdSearchQuery = "";
++            if (_pdSearchInput != null) _pdSearchInput.text = "";
++            _pdSearchDirtyAt = _pdSearchRetryAt = 0f;
++            InvalidatePdSearchView();
++        }
++
+         private static void TogglePdLibraryMode()
+         {
+-            if (_pdTab != 0) return;
++            if (_pdTab != 0 || _pdGroupEdit) return;
+             _pdLibraryOverride = !PdLibraryMode;
+             RefreshPdLibraryNow();
++            PaintPdSearchControls();
+             Log(PdLibraryMode ? "人物：全部本地预设+收藏" : "人物：仅手工收藏");
+@@ -143,2 +196,7 @@
+ 
++        private static string PdSortName()
++        {
++            return new[] { "收藏顺序", "名称 A-Z", "名称 Z-A", "最近修改", "最近提交" }[_pdSearchSort];
++        }
++
+         private static void CyclePdSearchSort()
+@@ -146,5 +204,15 @@
+             if (_pdTab != 0) return;
+-            _pdSearchSort = (_pdSearchSort + 1) % 4;
+-            InvalidatePdSearchView();
+-            Log("人物排序：" + new[] { "收藏顺序", "名称 A-Z", "名称 Z-A", "最近修改" }[_pdSearchSort]);
++            _pdSearchSort = (_pdSearchSort + 1) % 5;
++            InvalidatePdSearchView(); PaintPdSearchControls();
++            Log("人物排序：" + PdSortName());
++        }
++
++        private static void PaintPdSearchControls()
++        {
++            if (_pdSortLabel != null) _pdSortLabel.text = PdSortName();
++            if (_pdLibraryLabel != null) _pdLibraryLabel.text = PdLibraryMode ? "全部人物" : "仅收藏";
++            if (_pdGroupButtonLabel != null)
++                _pdGroupButtonLabel.text = _pdGroupEdit ? "分组编辑中" :
++                    string.IsNullOrEmpty(_pdGroup) ? "所有分组" : "组: " + _pdGroup;
++            if (_pdSearchInput != null) _pdSearchInput.interactable = _pdTab == 0;
+         }
+@@ -153,4 +221,5 @@
+         {
+-            _pdNextLibraryCheck = 0f;
+-            if (_pdTab == 0) { TickPdLibrary(); InvalidatePdSearchView(); }
++            if (_pdTab != 0) return;
++            _pdLibraryForce = true; _pdNextLibraryCheck = 0f;
++            TickPdLibrary(); InvalidatePdSearchView();
+         }
+@@ -166,45 +235,80 @@
+ 
++        private static void StopPdLibraryIndex()
++        {
++            if (_pdLibraryIndex != null) _pdLibraryIndex.Dispose();
++            _pdLibraryIndex = null; _pdLibraryVersion = 0;
++            _pdLibraryForce = true; _pdNextLibraryCheck = 0f;
++            ClosePdGroupPanel();
++            if (_pdGroupEdit)
++            {
++                _pdGroupEdit = false;
++                _pdParkedFresh[0] = false;
++                _pdPreviewDirty = true;
++            }
++            _pdSearchDirtyAt = _pdSearchRetryAt = 0f;
++            PaintPdSearchControls();
++        }
++
+         private static void TickPdLibrary()
+         {
+-            if (!PdLibraryMode || _pdPicking || _pdSaveBrowsing ||
+-                Quest3TriggerUIPlugin.ClothingDragActive || Time.unscaledTime < _pdNextLibraryCheck)
+-                return;
+-            _pdNextLibraryCheck = Time.unscaledTime + 10f;
+-            try
+-            {
+-                string root = Path.GetFullPath(Paths.GameRootPath).TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
+-                string dir = Path.GetFullPath(Path.Combine(root, PluginPaths.AppearancePresetDir));
+-                if (!dir.StartsWith(root + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase) || !Directory.Exists(dir)) return;
+-                List<string> next = new List<string>();
+-                var times = new Dictionary<string, DateTime>(StringComparer.OrdinalIgnoreCase);
+-                var todo = new Stack<string>(); todo.Push(dir);
+-                while (todo.Count > 0)
++            float now = Time.unscaledTime;
++            if (_pdSearchDirtyAt > 0f && now >= _pdSearchDirtyAt)
++            { _pdSearchDirtyAt = 0f; InvalidatePdSearchView(); }
++            if (_pdSearchRetryAt > 0f && now >= _pdSearchRetryAt)
++            {
++                _pdSearchRetryAt = 0f;
++                if (_pdSearchQuery.Length > 0) InvalidatePdSearchView();
++            }
++            // Keep the actual person action overlay present after submission.
++            // Recent-use ordering refreshes after that overlay closes, not
++            // during the operation or while the user is trying another action.
++            if (_pdRecentDirty && (_pdPersonOverlay == null || !_pdPersonOverlay.activeSelf) &&
++                !_pdPicking && !_pdActionSubmitting)
++            {
++                _pdRecentDirty=false;
++                if (_pdSearchSort==4) InvalidatePdSearchView();
++            }
++            if ((!PdLibraryMode && !_pdGroupEdit) || _pdPicking || _pdSaveBrowsing ||
++                Quest3TriggerUIPlugin.ClothingDragActive || now < _pdNextLibraryCheck) return;
++            _pdNextLibraryCheck = now + .35f;
++            try
++            {
++                if (_pdLibraryIndex == null)
+                 {
+-                    string here = todo.Pop();
+-                    foreach (string f in Directory.GetFiles(here, "*.vap", SearchOption.TopDirectoryOnly))
++                    string root = Paths.GameRootPath;
++                    string dir = Path.Combine(root, PluginPaths.AppearancePresetDir);
++                    _pdLibraryIndex = new PersonLibraryIndex(root,dir);
++                    _pdLibraryVersion = 0;
++                }
++                _pdLibraryIndex.Request(_pdLibraryForce);
++                _pdLibraryForce=false;
++                string err=_pdLibraryIndex.ConsumeError();
++                if (!string.IsNullOrEmpty(err) && (DateTime.UtcNow-_pdLastIndexErrorAt).TotalSeconds>=10)
++                { _pdLastIndexErrorAt=DateTime.UtcNow; Log("人物库后台索引失败，保留原显示：" + err); }
++                PersonLibrarySnapshot result=_pdLibraryIndex.Snapshot;
++                if(result==null || result.Version==_pdLibraryVersion)return;
++                _pdLibraryVersion=result.Version;
++                bool changed=result.Root!=_pdScannedRoot || result.Paths.Count!=_pdLocalLibrary.Count;
++                if(!changed)
++                    for(int i=0;i<result.Paths.Count;i++)
+                     {
+-                        if (Path.GetFileName(f).Equals("Preset_Base_CFusionerCache.vap", StringComparison.OrdinalIgnoreCase)) continue;
+-                        string relative = f.Substring(root.Length + 1).Replace('\\', '/');
+-                        next.Add(relative);
+-                        times[relative] = File.GetLastWriteTimeUtc(f);
++                        string p=result.Paths[i]; DateTime old;
++                        if(p!=_pdLocalLibrary[i] || (_pdSearchSort==3 &&
++                            (!_pdLibraryTimes.TryGetValue(p,out old)||old!=result.Times[p])))
++                        { changed=true; break; }
+                     }
+-                    foreach (string d in Directory.GetDirectories(here))
+-                        if ((File.GetAttributes(d) & FileAttributes.ReparsePoint) == 0) todo.Push(d);
+-                }
+-                next.Sort(StringComparer.OrdinalIgnoreCase);
+-                string scannedRoot = dir.Substring(root.Length + 1).Replace('\\', '/').TrimEnd('/') + "/";
+-                bool changed = scannedRoot != _pdScannedRoot || next.Count != _pdLocalLibrary.Count;
+-                if (!changed)
+-                    for (int i = 0; i < next.Count; i++)
+-                        if (next[i] != _pdLocalLibrary[i] || (_pdSearchSort == 3 &&
+-                            (!_pdLibraryTimes.ContainsKey(next[i]) || times[next[i]] != _pdLibraryTimes[next[i]])))
+-                        { changed = true; break; }
+-                if (!changed) return;
+-                _pdScannedRoot = scannedRoot;
+-                _pdLocalLibrary.Clear(); _pdLocalLibrary.AddRange(next);
+-                _pdLibraryTimes.Clear(); foreach (var pair in times) _pdLibraryTimes[pair.Key] = pair.Value;
+-                _pdParkedFresh[0] = false;
+-                _pdPreviewDirty = true; // keep scroll position on automatic refresh
+-            }
+-            catch (Exception ex) { Log("人物库刷新失败，保留现有显示：" + ex.Message); }
++                _pdScannedRoot=result.Root;
++                _pdLocalLibrary.Clear(); _pdLocalLibrary.AddRange(result.Paths);
++                _pdLibraryTimes.Clear(); foreach(var kv in result.Times)_pdLibraryTimes[kv.Key]=kv.Value;
++                if(!changed)return;
++                _pdParkedFresh[0]=false;
++                _pdPreviewDirty=true; // preserve scrolling during automatic index updates
++            }
++            catch (Exception ex) { Log("人物库后台索引无法启动：" + ex.Message); _pdNextLibraryCheck=now+10f; }
++        }
++
++        private static bool PdGroupAllows(PersonPresetMetadata metadata, string path)
++        {
++            return _pdGroupEdit || string.IsNullOrEmpty(_pdGroup) ||
++                (metadata!=null && metadata.Contains(_pdGroup,path));
+         }
+@@ -217,16 +321,17 @@
+             string[] words = PinyinEngine.LocalSearchWords(query);
++            PersonPresetMetadata metadata=GetPdPersonMetadata();
++            bool all=PdLibraryMode || _pdGroupEdit;
+             foreach (string path in manual)
+             {
+-                // Missing local files disappear from the all-library view;
+-                // persisted favorite references remain untouched, including
+-                // entries under unavailable package/library roots.
+-                if (PdLibraryMode && _pdScannedRoot != null &&
++                if (all && _pdScannedRoot != null &&
+                     path.StartsWith(_pdScannedRoot, StringComparison.OrdinalIgnoreCase) &&
+                     !_pdLibraryTimes.ContainsKey(path)) continue;
+-                if (seen.Add(path) && (Q3UiPolicy.Matches(path, query, words) ||
++                if (seen.Add(PersonPresetMetadata.Key(path)) && PdGroupAllows(metadata,path) &&
++                    (Q3UiPolicy.Matches(path, query, words) ||
+                     Q3UiPolicy.Matches(PdAliasName(0, path), query, words))) view.Add(path);
+             }
+-            if (PdLibraryMode)
++            if (all)
+                 foreach (string path in _pdLocalLibrary)
+-                    if (seen.Add(path) && (Q3UiPolicy.Matches(path, query, words) ||
++                    if (seen.Add(PersonPresetMetadata.Key(path)) && PdGroupAllows(metadata,path) &&
++                        (Q3UiPolicy.Matches(path, query, words) ||
+                         Q3UiPolicy.Matches(PdAliasName(0, path), query, words))) view.Add(path);
+@@ -236,2 +341,3 @@
+                     int result = StringComparer.OrdinalIgnoreCase.Compare(PdAliasName(0, a), PdAliasName(0, b));
++                    if(result==0)result=StringComparer.OrdinalIgnoreCase.Compare(a,b);
+                     return _pdSearchSort == 1 ? result : -result;
+@@ -251,5 +357,204 @@
+                 }
+-                view.Sort(delegate(string a, string b) { return dates[b].CompareTo(dates[a]); });
+-            }
++                view.Sort(delegate(string a,string b)
++                { int cmp=dates[b].CompareTo(dates[a]);return cmp!=0?cmp:StringComparer.OrdinalIgnoreCase.Compare(a,b); });
++            }
++            else if (_pdSearchSort == 4)
++                view.Sort(delegate(string a,string b)
++                {
++                    long aa=metadata==null?0:metadata.LastSubmitted(a),bb=metadata==null?0:metadata.LastSubmitted(b);
++                    int cmp=bb.CompareTo(aa);return cmp!=0?cmp:StringComparer.OrdinalIgnoreCase.Compare(a,b);
++                });
+             return view;
++        }
++
++        private static void RecordPdPersonSubmitted(string path)
++        {
++            try
++            {
++                // Record only after a valid selected action has reached the
++                // dispatcher and returned; APIs are mostly void, so this is
++                // submitted, not an asserted successful asynchronous load.
++                if (string.IsNullOrEmpty(path) || !MVR.FileManagement.FileManager.FileExists(path,false,false)) return;
++                PersonPresetMetadata metadata=GetPdPersonMetadata();
++                if(metadata==null)return;
++                metadata.MarkSubmitted(path,DateTime.UtcNow.Ticks);
++                _pdRecentDirty=true;
++            }
++            catch(Exception ex){Log("最近提交记录失败："+ex.Message);}
++        }
++
++        private static void NotifyPdPersonMetadataMoved(string source,string destination,bool directory)
++        {
++            try
++            {
++                PersonPresetMetadata metadata=GetPdPersonMetadata();
++                if(metadata==null)return;
++                string oldPath=NormalizeDockLocalPath(source),newPath=NormalizeDockLocalPath(destination);
++                if(string.IsNullOrEmpty(oldPath)||string.IsNullOrEmpty(newPath))return;
++                metadata.MovePath(oldPath,newPath,directory);
++                _pdLibraryForce=true;
++            }
++            catch(Exception ex){Log("人物分组路径更新失败："+ex.Message);}
++        }
++
++        private static string PdCellCaption(string path)
++        {
++            string alias=PdAliasName(_pdTab,path);
++            if(_pdTab!=0||!_pdGroupEdit)return alias;
++            PersonPresetMetadata metadata=GetPdPersonMetadata();
++            return (metadata!=null&&metadata.Contains(_pdGroup,path)?"✓ ":"□ ")+alias;
++        }
++
++        private static bool TryTogglePdGroupMembership(RectTransform cell,string path)
++        {
++            if(_pdTab!=0||!_pdGroupEdit)return false;
++            PersonPresetMetadata metadata=GetPdPersonMetadata();
++            if(metadata==null||!metadata.HasGroup(_pdGroup))
++            { Log("先选择一个有效分组。");return true; }
++            try
++            {
++                bool added=metadata.Toggle(_pdGroup,path);
++                PdSlotTag tag=cell==null?null:cell.GetComponent<PdSlotTag>();
++                Text label=tag==null||tag.NameHit==null?null:tag.NameHit.GetComponentInChildren<Text>();
++                if(label!=null)label.text=PdCellCaption(path);
++                VrHaptics.Confirm();
++                Log((added?"加入分组：":"移出分组：")+_pdGroup+" / "+PdAliasName(0,path));
++            }
++            catch(Exception ex){Log("分组未修改："+ex.Message);}
++            return true;
++        }
++
++        private static void SetPdGroupEdit(bool enabled)
++        {
++            if(enabled)
++            {
++                PersonPresetMetadata metadata=GetPdPersonMetadata();
++                if(metadata==null||!metadata.HasGroup(_pdGroup))
++                { PdGroupFeedback("请选择或新建分组。");return; }
++                if(_pdPicking||_pdSaveBrowsing)
++                { PdGroupFeedback("请先关闭预设保存/选择对话框。");return; }
++                _dockDeleteMode=false; PaintDockDeleteMode();
++                CancelDockRename(); ExitPdSaveSession();
++            }
++            if(_pdGroupEdit==enabled)return;
++            _pdGroupEdit=enabled;
++            InvalidatePdSearchView();PaintPdSearchControls();
++            if(enabled)
++            {ClosePdGroupPanel(); Log("分组编辑：点击人物缩略图可加入/移出该组；再次打开分组结束。");}
++            else Log("分组编辑结束。");
++        }
++
++        private static void PdGroupFeedback(string message)
++        {
++            if(_pdGroupStatus!=null)_pdGroupStatus.text=message;
++            Log(message);
++        }
++
++        private static void ClosePdGroupPanel()
++        { if(_pdGroupPanel!=null)_pdGroupPanel.SetActive(false);_pdPendingDeleteGroup=null; }
++
++        private static void TogglePdGroupPanel()
++        {
++            if(_pdTab!=0 || _pdDock==null)return;
++            if(_pdGroupEdit){SetPdGroupEdit(false);return;}
++            if(_pdGroupPanel!=null&&_pdGroupPanel.activeSelf){ClosePdGroupPanel();return;}
++            EnsurePdGroupPanel(); PaintPdGroupPanel();
++            _pdGroupPanel.transform.SetAsLastSibling();_pdGroupPanel.SetActive(true);
++        }
++
++        private static void AddPdGroupButton(RectTransform panel,string label,float x,float y,float w,Action action)
++        {
++            RectTransform rect=PdActionRect("PdGroup "+label,panel,x,y,w,30f);
++            Image image=rect.gameObject.AddComponent<Image>();image.color=new Color(.16f,.25f,.32f,1f);
++            Button button=rect.gameObject.AddComponent<Button>();button.targetGraphic=image;
++            button.transition=Selectable.Transition.None;
++            button.onClick.AddListener(delegate {
++                if(Quest3TriggerUIPlugin.ClothingDragActive||Time.unscaledTime<_favoriteClickAfter)return;
++                action();VrHaptics.Press();
++            });
++            PdActionText("Label",rect,0,0,w,30,14,label).alignment=TextAnchor.MiddleCenter;
++        }
++
++        private static void EnsurePdGroupPanel()
++        {
++            if(_pdGroupPanel!=null)return;
++            RectTransform panel=PdActionRect("PdGroupPanel",_pdDock,PdStripW+FavTagGap+8,FavPad,318,212);
++            _pdGroupPanel=panel.gameObject; _pdGroupPanel.AddComponent<PdDockTag>();
++            Image bg=panel.gameObject.AddComponent<Image>();bg.color=new Color(.08f,.11f,.15f,.99f);
++            bg.raycastTarget=true;
++            // Consume panel background taps instead of passing to person cells.
++            panel.gameObject.AddComponent<Button>().transition=Selectable.Transition.None;
++            _pdGroupCurrent=PdActionText("Current",panel,8,8,230,26,15,"");
++            AddPdGroupButton(panel,"关闭",242,6,68,ClosePdGroupPanel);
++            AddPdGroupButton(panel,"上一组",8,36,90,delegate{CyclePdGroup(-1);});
++            AddPdGroupButton(panel,"所有组",106,36,96,delegate{SetPdGroup("");});
++            AddPdGroupButton(panel,"下一组",210,36,100,delegate{CyclePdGroup(1);});
++            _pdGroupNameInput=MakePdInput(panel,"GroupName",new Vector2(8,-74),
++                new Vector2(302,28),"新建/重命名输入组名",60);
++            AddPdGroupButton(panel,"新建",8,108,90,CreatePdGroup);
++            AddPdGroupButton(panel,"重命名",106,108,96,RenamePdGroup);
++            AddPdGroupButton(panel,"删除组",210,108,100,DeletePdGroup);
++            AddPdGroupButton(panel,"编辑本组成员",8,144,302,delegate{SetPdGroupEdit(true);});
++            _pdGroupStatus=PdActionText("Status",panel,8,178,302,28,13,"");
++            foreach(Transform t in panel.GetComponentsInChildren<Transform>(true))
++                t.gameObject.layer=_pdDock.gameObject.layer;
++            _pdGroupPanel.SetActive(false);
++        }
++
++        private static void PaintPdGroupPanel()
++        {
++            if(_pdGroupCurrent!=null)_pdGroupCurrent.text=string.IsNullOrEmpty(_pdGroup)?"所有分组":"分组："+_pdGroup;
++            if(_pdGroupStatus!=null)_pdGroupStatus.text="分组不修改收藏或人物文件。";
++            PaintPdSearchControls();
++        }
++
++        private static void SetPdGroup(string group)
++        {
++            PersonPresetMetadata metadata=GetPdPersonMetadata();
++            _pdGroup=metadata!=null&&metadata.HasGroup(group)?group:"";
++            _pdPendingDeleteGroup=null;
++            InvalidatePdSearchView();PaintPdGroupPanel();
++        }
++
++        private static void CyclePdGroup(int amount)
++        {
++            PersonPresetMetadata metadata=GetPdPersonMetadata();
++            if(metadata==null){PdGroupFeedback("分组文件不可用。");return;}
++            string[] groups=metadata.Groups();
++            int current=0;
++            for(int i=0;i<groups.Length;i++)
++                if(string.Equals(groups[i],_pdGroup,StringComparison.OrdinalIgnoreCase)){current=i+1;break;}
++            int count=groups.Length+1;int next=(current+amount+count)%count;
++            SetPdGroup(next==0?"":groups[next-1]);
++        }
++
++        private static void CreatePdGroup()
++        {
++            try
++            {
++                PersonPresetMetadata metadata=GetPdPersonMetadata(); if(metadata==null)return;
++                SetPdGroup(metadata.CreateGroup(_pdGroupNameInput.text));_pdGroupNameInput.text="";
++            }
++            catch(Exception ex){PdGroupFeedback("新建失败："+ex.Message);}
++        }
++        private static void RenamePdGroup()
++        {
++            try
++            {
++                PersonPresetMetadata metadata=GetPdPersonMetadata();if(metadata==null)return;
++                SetPdGroup(metadata.RenameGroup(_pdGroup,_pdGroupNameInput.text));_pdGroupNameInput.text="";
++            }
++            catch(Exception ex){PdGroupFeedback("重命名失败："+ex.Message);}
++        }
++        private static void DeletePdGroup()
++        {
++            if(string.IsNullOrEmpty(_pdGroup)){PdGroupFeedback("请选择分组。");return;}
++            if(_pdPendingDeleteGroup!=_pdGroup)
++            {_pdPendingDeleteGroup=_pdGroup;PdGroupFeedback("再次点删除组确认："+_pdGroup);return;}
++            try
++            {
++                PersonPresetMetadata metadata=GetPdPersonMetadata();if(metadata==null)return;
++                metadata.DeleteGroup(_pdGroup);SetPdGroup("");
++            }
++            catch(Exception ex){PdGroupFeedback("删除失败："+ex.Message);}
+         }
+--- a/UiAssistPdThumbBudget.cs
++++ b/UiAssistPdThumbBudget.cs
+@@ -94,3 +94,3 @@
+                 if (tag != null && tag.gameObject.activeSelf &&
+-                    DockCellVisible(tag.transform.GetSiblingIndex(), PdCellH, _pdScrollY, PdGridH))
++                    DockCellVisible(PdLogicalIndex(tag), PdCellH, _pdScrollY, PdGridH))
+                     pinned.Add(tag.Path);
+--- /dev/null
++++ b/UiAssistPdVirtual.cs
+@@ -0,0 +1,266 @@
++using System;
++using System.Collections.Generic;
++using UnityEngine;
++using UnityEngine.UI;
++
++namespace Quest3TriggerUI
++{
++    internal static partial class UiAssistHudLink
++    {
++        // Person tab only. No constructor or initialization change to the
++        // existing hot payload; dictionaries and the pool are lazy.
++        private static List<string> _pdVirtualView;
++        private static List<PdSlotTag> _pdVirtualPool;
++        private static Dictionary<PdSlotTag,int> _pdVirtualIndices;
++        private static int _pdVirtualStart, _pdVirtualEnd;
++        private static bool _pdVirtualNeedsMore;
++        private static int _pdVirtualBuildFrame; // initialized on the first view
++
++        private static bool PdVirtualActive()
++        {
++            return _pdTab == 0 && _pdVirtualView != null && _pdCells != null;
++        }
++
++        private static int PdLogicalIndex(PdSlotTag tag)
++        {
++            int index;
++            if (PdVirtualActive() && _pdVirtualIndices != null &&
++                _pdVirtualIndices.TryGetValue(tag, out index)) return index;
++            // Legacy non-person tabs and the standalone alias audit remain unchanged.
++            return tag.transform.GetSiblingIndex();
++        }
++
++        private static void SetPdVirtualLayout(bool person)
++        {
++            if (_pdCells == null) return;
++            GridLayoutGroup grid = _pdCells.GetComponent<GridLayoutGroup>();
++            if (grid != null && grid.enabled == person) grid.enabled = !person;
++            // Keep the disabled grid component: GridInsertIndex obtains the
++            // same padding/stride and full-content coordinate for reorder.
++        }
++
++        private static void SetPdVirtualRect(RectTransform rect,int index)
++        {
++            rect.anchorMin = rect.anchorMax = new Vector2(0f,1f);
++            rect.pivot = new Vector2(0f,1f);
++            rect.sizeDelta = new Vector2(FavCellW,PdCellH);
++            rect.anchoredPosition = new Vector2(
++                FavPad + (index % FavColumns) * (FavCellW + FavSpacing),
++                -(index / FavColumns) * (PdCellH + FavSpacing));
++        }
++
++        private static void PlacePdVirtualCell(PdSlotTag tag,int index)
++        {
++            _pdVirtualIndices[tag]=index;
++            SetPdVirtualRect((RectTransform)tag.transform,index);
++        }
++
++        // Include one complete prefetch row on either edge, with the same
++        // coordinate system as DockCellVisible and GridInsertIndex.
++        private static void PdVirtualRange(int count,int cols,float rowStride,
++            float scrollY,float viewH,out int start,out int end)
++        {
++            int first=Math.Max(0,(int)Math.Floor(Math.Max(0f,scrollY)/rowStride)-1);
++            int last=Math.Max(first+1,(int)Math.Ceiling((Math.Max(0f,scrollY)+viewH)/rowStride)+1);
++            start=Math.Min(count,first*cols);
++            end=Math.Min(count,last*cols);
++        }
++
++        // A click can be delivered on the next Unity event pass. Never bind
++        // an inactive pooled button to a new path during a press/release or
++        // active drag/candidate. Retire first, use new objects if necessary.
++        private static bool CanReusePdVirtualPool()
++        {
++            if (Quest3TriggerUIPlugin.ClothingDragActive ||
++                Quest3TriggerUIPlugin.ClothingDragCandidate != null ||
++                Input.GetMouseButton(0) || Input.GetMouseButtonUp(0)) return false;
++            TriggerStateMachine right=Quest3TriggerUIPlugin.Trigger;
++            TriggerStateMachine left=Quest3TriggerUIPlugin.LeftTrigger;
++            int frame=Time.frameCount;
++            return (right==null || (!right.Pressed && right.ReleasedFrame!=frame)) &&
++                   (left==null || (!left.Pressed && left.ReleasedFrame!=frame));
++        }
++
++        private static bool PdVirtualClickValid(PdSlotTag tag)
++        {
++            if (tag==null || !tag.gameObject.activeInHierarchy || string.IsNullOrEmpty(tag.Path)) return false;
++            if (!PdVirtualActive()) return true;
++            int index;
++            return
++                _pdVirtualIndices.TryGetValue(tag,out index) && index>=0 &&
++                index<_pdVirtualView.Count &&
++                string.Equals(_pdVirtualView[index],tag.Path,StringComparison.Ordinal);
++        }
++
++        private static void RetirePdVirtualCell(PdSlotTag tag)
++        {
++            if (tag==null) return;
++            if (_pdHzTag==tag) { _pdHzTag=null; SetPdZoom(false); }
++            if (_pdActionCell==tag) HidePdPersonActions();
++            if (_pdSaveOverlay!=null && _pdSaveOverlay.transform.parent==tag.transform)
++            {
++                _pdSaveOverlay.SetActive(false); _pdSaveTag=null;
++                _pdSaveOverlay.transform.SetParent(_pdDock,false);
++            }
++            if (_pdRenameOverlay!=null && _pdRenameOverlay.transform.parent==tag.transform)
++            {
++                CancelDockRename();
++                _pdRenameOverlay.transform.SetParent(_pdDock,false);
++            }
++            _pdKeptCells.Remove(tag);
++            _pdVirtualIndices.Remove(tag);
++            tag.gameObject.SetActive(false);
++            if (tag.Thumb!=null) { tag.Thumb.texture=null; tag.Thumb.color=new Color(.25f,.25f,.3f,1f); }
++            // The drag source retains its own captured path/texture; leaving
++            // the viewport never changes either. Stale thumbnail requests
++            // are discarded before another binding can be queued.
++            tag.Path=null;
++            if (_pdVirtualPool.Count<Math.Max(24,2*(_pdVirtualEnd-_pdVirtualStart)))
++                _pdVirtualPool.Add(tag);
++            else UnityEngine.Object.Destroy(tag.gameObject);
++        }
++
++        private static bool TryReusePdVirtualPool(string path)
++        {
++            if (_pdVirtualPool==null || _pdVirtualPool.Count==0 || !CanReusePdVirtualPool()) return false;
++            PdSlotTag tag=null;
++            while (_pdVirtualPool.Count>0 && tag==null)
++            {
++                int last=_pdVirtualPool.Count-1;
++                tag=_pdVirtualPool[last]; _pdVirtualPool.RemoveAt(last);
++            }
++            if (tag==null) return false;
++            tag.Path=path;
++            tag.Bg.color=new Color(.16f,.16f,.2f,1f);
++            Text caption=tag.NameHit.GetComponentInChildren<Text>();
++            if (caption!=null) caption.text=PdCellCaption(path);
++            _pdVisibleCells.Add(tag);
++            PlacePdCell(tag);
++            tag.gameObject.SetActive(true);
++            ApplyPdThumb(tag);
++            return true;
++        }
++
++        // Hard teardown destroys the dock/GameObject tree in its original
++        // owner, so merely drop virtual references instead of double destroy.
++        private static void ClearPdVirtualState()
++        {
++            _pdVirtualView=null;
++            if (_pdVirtualPool!=null) _pdVirtualPool.Clear();
++            if (_pdVirtualIndices!=null) _pdVirtualIndices.Clear();
++            _pdVirtualNeedsMore=false;
++            _pdVirtualStart=_pdVirtualEnd=-1;
++            _pdVirtualBuildFrame=-1;
++        }
++
++        private static void LeavePdVirtualTab()
++        {
++            // Turn the current person cells into the shared inactive pool;
++            // other categories retain their original parked-grid behavior.
++            if (_pdVirtualPool==null) _pdVirtualPool=new List<PdSlotTag>();
++            if (_pdVirtualIndices==null) _pdVirtualIndices=new Dictionary<PdSlotTag,int>();
++            foreach(PdSlotTag tag in _pdVisibleCells) RetirePdVirtualCell(tag);
++            _pdVisibleCells.Clear(); _pdKeptCells.Clear();
++            if (_pdHintCell!=null) { _pdHintCell.SetActive(false); UnityEngine.Object.Destroy(_pdHintCell); _pdHintCell=null; }
++            TeardownPdCellInteraction();
++            _pdVirtualView=null; _pdVirtualNeedsMore=false; _pdVirtualIndices.Clear();
++            _pdVirtualStart=_pdVirtualEnd=-1; _pdVirtualBuildFrame=-1;
++        }
++
++        private static bool PumpPdVirtualCells(int budget,bool restart)
++        {
++            if (_pdCells==null) { _pdVirtualNeedsMore=false; return true; }
++            EnsurePdSlots();
++            if (_pdVirtualPool==null) _pdVirtualPool=new List<PdSlotTag>();
++            if (_pdVirtualIndices==null) _pdVirtualIndices=new Dictionary<PdSlotTag,int>();
++            SetPdVirtualLayout(true);
++            if (restart || _pdVirtualView==null)
++            {
++                // Logical data is independent from the number of live cells.
++                // Search, sort, group and reorder-preview all feed this same list.
++                _pdVirtualView=new List<string>(PdDisplaySlots());
++                _pdVirtualStart=_pdVirtualEnd=-1; _pdVirtualNeedsMore=true;
++                _pdBuildSlots=null; _pdVirtualBuildFrame=-1;
++                int rows=Mathf.CeilToInt(_pdVirtualView.Count/(float)FavColumns);
++                _pdContentH=rows>0?rows*PdCellH+(rows-1)*FavSpacing+FavPad:FavPad;
++                _pdCells.sizeDelta=new Vector2(FavColW,_pdContentH);
++                _pdScrollY=Mathf.Clamp(_pdScrollY,0f,DockMaxScroll(_pdContentH,PdGridH));
++                _pdCells.anchoredPosition=new Vector2(0f,_pdScrollY);
++                UpdateDockScrollbar(1);
++                float stripNeed=_pdTabStrip==null?0f:_pdTabStrip.sizeDelta.y+FavPad*2f;
++                _pdDock.sizeDelta=new Vector2(FavTagGap+PdStripW+FavColW,
++                    Mathf.Max(64f,Mathf.Max(PdGridH,stripNeed)));
++            }
++            bool complete=SyncPdVirtualRange(budget,restart);
++            PumpVisiblePdVisuals(); UpdatePdCellRaycasts();
++            return complete;
++        }
++
++        private static bool SyncPdVirtualRange(int budget,bool force)
++        {
++            if (!PdVirtualActive()) return true;
++            int first,last;
++            PdVirtualRange(_pdVirtualView.Count,FavColumns,PdCellH+FavSpacing,
++                _pdScrollY,PdGridH,out first,out last);
++            if (!force && first==_pdVirtualStart && last==_pdVirtualEnd && !_pdVirtualNeedsMore)
++                return true;
++            _pdVirtualStart=first; _pdVirtualEnd=last;
++            if (_pdVirtualView.Count==0)
++            {
++                if (_pdHintCell==null) CreatePdHintSlot();
++            }
++            else if (_pdHintCell!=null)
++            {
++                _pdHintCell.SetActive(false); UnityEngine.Object.Destroy(_pdHintCell); _pdHintCell=null;
++            }
++
++            HashSet<int> occupied=new HashSet<int>();
++            _pdKeptCells.Clear();
++            // Preserve equal paths when order changes, so selection/overlay
++            // identity stays bound to the same data object. Never re-use one
++            // live cell for two rows, even if malformed input repeats a path.
++            for(int n=_pdVisibleCells.Count-1;n>=0;n--)
++            {
++                PdSlotTag tag=_pdVisibleCells[n]; int at=-1;
++                if (tag!=null)
++                {
++                    int old=PdLogicalIndex(tag);
++                    if (old>=first && old<last && !occupied.Contains(old) &&
++                        string.Equals(_pdVirtualView[old],tag.Path,StringComparison.Ordinal)) at=old;
++                    else for(int k=first;k<last;k++)
++                        if (!occupied.Contains(k) && string.Equals(_pdVirtualView[k],tag.Path,StringComparison.Ordinal))
++                        { at=k; break; }
++                }
++                if (at<0)
++                {
++                    RetirePdVirtualCell(tag); _pdVisibleCells.RemoveAt(n); continue;
++                }
++                occupied.Add(at); _pdKeptCells.Add(tag); PlacePdVirtualCell(tag,at);
++            }
++
++            // Rebinding a pooled cell cannot inherit a stale request whose
++            // queue entry contained the earlier tag object.
++            _pdThumbQueue.Clear(); _pdThumbQueued.Clear();
++            bool unlimited=budget==int.MaxValue;
++            bool allowBuild=unlimited || _pdVirtualBuildFrame!=Time.frameCount;
++            long started=Mark();
++            if(allowBuild)
++            {
++                _pdVirtualBuildFrame=Time.frameCount;
++                for(int i=first;i<last && budget>0;i++)
++                {
++                    if (occupied.Contains(i)) continue;
++                    _pdCellPosition=i;
++                    // Existing equal-path cells already occupy the logical
++                    // range. Do not borrow from these: CreatePdSlot's normal
++                    // ReusePdCell sees all as kept and only uses the pool/new.
++                    CreatePdSlot(_pdVirtualView[i]);
++                    occupied.Add(i); budget--;
++                    if (!unlimited && ElapsedMs(started)>=2) break;
++                }
++            }
++            _pdVirtualNeedsMore=occupied.Count<last-first;
++            return !_pdVirtualNeedsMore;
++        }
++    }
++}
+--- a/UiAssistPersonActions.cs
++++ b/UiAssistPersonActions.cs
+@@ -193,2 +193,3 @@
+                 PersonPresetActions.Apply(action, target, path, _pdQuick);
++                RecordPdPersonSubmitted(path);
+                 if (_pdActionStatus != null) _pdActionStatus.text = "已提交：" + PersonPresetActions.Label(action);
+--- a/UiAssistPresetDock.cs
++++ b/UiAssistPresetDock.cs
+@@ -291,2 +291,3 @@
+         {
++            StopPdLibraryIndex();
+             ClearPdReorder();
+@@ -318,2 +319,4 @@
+             ClearPdReorder();
++            StopPdLibraryIndex();
++            ClearPdVirtualState();
+             _pdVisibleCells.Clear();
+@@ -416,3 +419,4 @@
+             if (visible && !_pdUserHidden && _dockMode == 1 && _pdTab != 2 &&
+-                (_pdDirty || _pdPreviewDirty || _pdBuildSlots != null))
++                (_pdDirty || _pdPreviewDirty || _pdBuildSlots != null ||
++                 (_pdTab == 0 && _pdVirtualNeedsMore)))
+             {
+@@ -682,8 +686,15 @@
+             y += FavTagRowH + FavTagGap;
+-            CreatePdIoRow("全部/收藏", y, new Color(0.17f, 0.28f, 0.25f, 1f),
+-                TogglePdLibraryMode);
++            _pdLibraryLabel = CreatePdIoRow("全部/收藏", y, new Color(0.17f, 0.28f, 0.25f, 1f),
++                TogglePdLibraryMode).GetComponentInChildren<Text>();
+             y += FavTagRowH + FavTagGap;
+-            CreatePdIoRow("排序", y, new Color(0.17f, 0.28f, 0.25f, 1f),
+-                CyclePdSearchSort);
++            _pdSortLabel = CreatePdIoRow("排序", y, new Color(0.17f, 0.28f, 0.25f, 1f),
++                CyclePdSearchSort).GetComponentInChildren<Text>();
+             y += FavTagRowH + FavTagGap;
++            _pdGroupButtonLabel = CreatePdIoRow("分组", y, new Color(0.18f, 0.34f, 0.26f, 1f),
++                TogglePdGroupPanel).GetComponentInChildren<Text>();
++            y += FavTagRowH + FavTagGap;
++            CreatePdIoRow("清空搜索", y, new Color(0.17f, 0.28f, 0.25f, 1f),
++                ClearPdSearch);
++            y += FavTagRowH + FavTagGap;
++            PaintPdSearchControls();
+             CreatePdIoRow("刷新", y, new Color(0.17f, 0.28f, 0.25f, 1f),
+@@ -1169,2 +1180,3 @@
+             if (idx < 0 || idx >= PersonPresetActions.VisibleTabs || idx == _pdTab) return;
++            if (_pdTab == 0) { ClosePdGroupPanel(); SetPdGroupEdit(false); }
+             if (idx == PdMorphTab)
+@@ -1184,3 +1196,4 @@
+             // tab falls through to the pump.
+-            ParkPdTabCells(_pdTab);
++            if (_pdTab == 0) LeavePdVirtualTab();
++            else ParkPdTabCells(_pdTab);
+             _pdDirty = _pdPreviewDirty = false;
+@@ -1191,5 +1204,7 @@
+             PdPaintTabs();
++            PaintPdSearchControls();
+             if (_pdTab == 0 && PdSearchViewActive)
+                 _pdParkedFresh[0] = false;
+-            if (!RestorePdTabCells())
++            SetPdVirtualLayout(_pdTab == 0);
++            if (_pdTab == 0 || !RestorePdTabCells())
+                 _pdDirty = true;
+@@ -1236,2 +1251,3 @@
+         {
++            if (_pdTab == 0) return PumpPdVirtualCells(budget, restart);
+             if (restart) { _pdBuildSlots = null; _pdBuildTicks = 0; }
+@@ -1293,2 +1309,3 @@
+             slot.transform.SetParent(_pdCells, false);
++            if (PdVirtualActive()) SetPdVirtualRect((RectTransform)slot.transform, 0);
+             Image bg = slot.AddComponent<Image>();
+@@ -1316,2 +1333,3 @@
+             if (ReusePdCell(path)) return;
++            if (PdVirtualActive() && TryReusePdVirtualPool(path)) return;
+             GameObject cell = new GameObject("PdSlot", typeof(RectTransform));
+@@ -1353,3 +1371,3 @@
+             ntr.offsetMax = new Vector2(-3f, 0f);
+-            name.text = PdAliasName(_pdTab, path);
++            name.text = PdCellCaption(path);
+             name.supportRichText = false;
+@@ -1376,2 +1394,4 @@
+                     Time.unscaledTime < _favoriteClickAfter) return;
++                if (!PdVirtualClickValid(nameTag)) return;
++                if (TryTogglePdGroupMembership((RectTransform)nameTag.transform,nameTag.Path)) return;
+                 BeginDockRename(nameTag);
+@@ -1381,3 +1401,2 @@
+             button.transition = Selectable.Transition.None;
+-            string captured = path;
+             button.onClick.AddListener(delegate
+@@ -1385,3 +1404,7 @@
+                 if (Quest3TriggerUIPlugin.ClothingDragActive ||
+-                    Time.unscaledTime < _favoriteClickAfter) return;
++                    Time.unscaledTime < _favoriteClickAfter ||
++                    !PdVirtualClickValid(tag)) return;
++                // A pooled cell carries a different immutable preset path
++                // on each binding. Never capture the creation-time path.
++                string captured = tag.Path;
+                 if (DeletePresetOnClick(captured)) return;
+@@ -1406,2 +1429,3 @@
+         {
++            if (TryTogglePdGroupMembership(cell,path)) return;
+             OpenPdPersonActions(cell, path);
+@@ -1637,2 +1661,3 @@
+             WardrobePresetMoved(source, destination, directory);
++            NotifyPdPersonMetadataMoved(source, destination, directory);
+             try
+@@ -1791,2 +1816,3 @@
+             if (tab < 0 || tab >= PdTabCount) return false;
++            if (tab == 0 && _pdGroupEdit) return false;
+             List<string> slots = _pdSlots[tab];
+@@ -2030,2 +2056,3 @@
+                                     target, ap, path);
++                            RecordPdPersonSubmitted(path);
+                         }
