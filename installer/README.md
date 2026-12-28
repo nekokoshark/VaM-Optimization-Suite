@@ -1,6 +1,6 @@
 # 图形安装器（VaM 1.22.0.13）
 
-下载 [VaM-Optimization-Suite-Installer-v0.2.10-preview.exe](https://github.com/nekokoshark/VaM-Optimization-Suite/releases/download/v0.2.10-preview/VaM-Optimization-Suite-Installer-v0.2.10-preview.exe)（约 71 MB），校验 [v0.2.10-preview Release](https://github.com/nekokoshark/VaM-Optimization-Suite/releases/tag/v0.2.10-preview) 提供的 SHA-256；该页面同时列出完整功能依赖清单。Windows x64、.NET Framework 4.5+。这是未做代码签名的预览版，可从仓库中的 `Installer.cs` 与 `Build-Installer.py` 自行构建。不要关闭系统安全保护。
+下载 [VaM-Optimization-Suite-Installer-v0.3.exe](https://github.com/nekokoshark/VaM-Optimization-Suite/releases/download/v0.3/VaM-Optimization-Suite-Installer-v0.3.exe)（约 71 MB），校验 [v0.3 Release](https://github.com/nekokoshark/VaM-Optimization-Suite/releases/tag/v0.3) 提供的 SHA-256；该页面同时列出完整功能依赖清单。Windows x64、.NET Framework 4.5+。这是未做代码签名的正式版，可从仓库中的 `Installer.cs` 与 `Build-Installer.py` 自行构建。不要关闭系统安全保护。
 
 ## 新界面
 
@@ -47,3 +47,7 @@ python .\installer\Build-Installer.py
 ## 0.2.10 人物收藏分组卡片
 
 只更新人物预设收藏分组的左侧卡片交互，选择区切换组、名称重命名、小叉删组、底部加号新增。原收藏、预设文件、组数据格式和 v0.2.9 的其他安装内容保持。升级请先正常退出 VaM，按原事务执行恢复，再安装新版。
+
+## 0.3 换肤纹理同步
+
+换肤同时应用源预设中的皮肤基底与皮肤、牙齿、舌头和口腔纹理路径；支持本地预设和 VAR 路径。跨基底时同步更新异步恢复数据，避免加载结束后回退。撤销及再次换肤经真实 VR 测试通过。

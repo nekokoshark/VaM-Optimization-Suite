@@ -243,14 +243,14 @@
     },
     "targetGameVersion": "1.22.0.13",
     "quest3Compatibility": {
-      "revision": "4.6.356-full-uiassist-r6-group-drawer",
+      "revision": "4.6.356-full-uiassist-r7-skin-textures",
       "path": "BepInEx/plugins/Quest3TriggerUI/Quest3TriggerUI.payload.dll.disabled",
-      "file": "patches/quest3-group-drawer-r6/Quest3TriggerUI.payload.dll.disabled",
+      "file": "patches/quest3-skin-texture-r7/Quest3TriggerUI.payload.dll.disabled",
       "baseSha256": "cf6a8572fca70e276d7708a31b9313bc764283ad21c7c387486fad8875a82c39",
-      "sha256": "87fb15578019642320c935647d94b369e9905d29a1620ad8c2491074a79b6677",
+      "sha256": "23b7dd38e5c512595740fe2d809647c842893891d2ca3ea8dfe394f2a61a3435",
       "localBaseVersion": "4.6.356",
       "localBaseSha256": "0ab94afba00dd7902882b632f35c17aada924b2e99a6005192d299f5f2e137df",
-      "previousOverlaySha256": "e88329532ba77dd58a96273480d46419580f17724fa3cffa163145ca886adbe5"
+      "previousOverlaySha256": "87fb15578019642320c935647d94b369e9905d29a1620ad8c2491074a79b6677"
     },
     "memoryCompatibility": {
       "revision": "1.8.26-idle-gc-bounded-r1",

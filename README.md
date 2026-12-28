@@ -1,14 +1,14 @@
 # VaM Optimization Suite — 1.22.0.13
 
-Virt-A-Mate Windows x64 优化套件。**仅目标 VaM 1.22.0.13**，实际游戏文件哈希决定兼容性，不根据安装文件夹名。两套相互独立的安装器可以单独使用；需要叠加时建议先安装优化包，再安装渲染包；卸载顺序相反。当前为兼容性预览，真实头显运行、画质及性能收益待跨主机实测。
+Virt-A-Mate Windows x64 优化套件。**仅目标 VaM 1.22.0.13**，实际游戏文件哈希决定兼容性，不根据安装文件夹名。两套相互独立的安装器可以单独使用；需要叠加时建议先安装优化包，再安装渲染包；卸载顺序相反。当前为 v0.3 正式版；各 VR 运行时组合、画质及性能收益仍需跨主机实测。
 
 ## 图形安装器（推荐）
 
-[直接下载 Windows EXE 安装器 v0.2.10-preview](https://github.com/nekokoshark/VaM-Optimization-Suite/releases/download/v0.2.10-preview/VaM-Optimization-Suite-Installer-v0.2.10-preview.exe)（约 71 MB）。可自行选择游戏根目录、VDXR／PSP SteamVR OpenXR／PICO XR／原生 SteamVR OpenVR，以及基础整合、Performance、VRS、OFXR、BC7；自动处理依赖下载、校验和缓存。安装后在游戏根目录生成对应 BAT。详见 [安装器说明](installer/README.md)及 [v0.2.10-preview 更新与完整依赖清单](https://github.com/nekokoshark/VaM-Optimization-Suite/releases/tag/v0.2.10-preview)。
+[直接下载 Windows EXE 安装器 v0.3](https://github.com/nekokoshark/VaM-Optimization-Suite/releases/download/v0.3/VaM-Optimization-Suite-Installer-v0.3.exe)（约 71 MB）。可自行选择游戏根目录、VDXR／PSP SteamVR OpenXR／PICO XR／原生 SteamVR OpenVR，以及基础整合、Performance、VRS、OFXR、BC7；自动处理依赖下载、校验和缓存。安装后在游戏根目录生成对应 BAT。详见 [安装器说明](installer/README.md)及 [v0.3 更新与完整依赖清单](https://github.com/nekokoshark/VaM-Optimization-Suite/releases/tag/v0.2.10-preview)。
 
 ## 批处理方案（高级用户）
 
-前往 [Releases](https://github.com/nekokoshark/VaM-Optimization-Suite/releases) 下载 **VaM-Optimization-Suite-v0.1.0-preview.zip**，解压并退出 VaM。不要把 ZIP 里的脚本直接放到旧游戏再覆盖全部文件。
+前往 [Releases](https://github.com/nekokoshark/VaM-Optimization-Suite/releases) 下载 **VaM-Optimization-Suite-0.3.zip**，解压并退出 VaM。不要把 ZIP 里的脚本直接放到旧游戏再覆盖全部文件。
 
 ### A. 四项优化整合（可独立使用）
 
@@ -52,3 +52,5 @@ Virt-A-Mate Windows x64 优化套件。**仅目标 VaM 1.22.0.13**，实际游�
 **v0.2.9-preview：** 原生纹理缓存自动维护。保留之前已有的有效 DXT5/BC7 缓存，真实人物/场景纹理请求自动记入本机有界记录，原生写入阶段采用同目录临时文件与原子发布（不重复覆盖有效缓存）；仅在明确桌面空闲时自动补齐缺失且已知的精确请求，一次启动最多两项。没有新的一套纹理缓存、没有强制压缩格式或分辨率转换；已有可选 BC7 转换仍独立。详见 [纹理缓存维护与限制](optimization/patches/texture-cache-warm/README.md)。
 
 **v0.2.10-preview：** 仅更新人物收藏分组卡片：在预设栏左侧展开，可点击选择区切换、名称重命名、小叉删除分组及底部加号新建；不删除人物预设或原收藏。保留 0.2.9 所有其他组件，不含新增渲染或采集改动。详见 [分组菜单说明](optimization/patches/quest3-group-drawer-r6/README.md)。
+
+**v0.3：** 修复换肤不带皮肤纹理，以及跨皮肤基底异步加载或撤销后再次换肤时贴图回退的问题。已完成真实 VR 换肤、撤销及再次换肤验收。详见 [皮肤纹理同步说明](optimization/patches/quest3-skin-texture-r7/README.md)。

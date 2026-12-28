@@ -1,0 +1,14 @@
+--- a/SceneQuickActions.cs
++++ b/SceneQuickActions.cs
+@@ -546,6 +546,11 @@
+                         ctl.CallAction("LoadPreset");
+                     }
+                 }
++                else if (managerId == "SkinPresets")
++                {
++                    if (beforeLoad != null) beforeLoad();
++                    PresetPathCompatibility.LoadFilteredSkin(ctl, pm, path, extracted);
++                }
+                 else
+                 {
+                     url.val = SuperController.singleton.NormalizePath(path);
