@@ -49,8 +49,10 @@ def main():
   if z.testzip() is not None:raise RuntimeError('Payload archive failed CRC')
  csc=pathlib.Path(r'C:\Windows\Microsoft.NET\Framework64\v4.0.30319\csc.exe')
  if not csc.exists():raise RuntimeError('Microsoft .NET Framework C# compiler missing')
+ worker=out/'VaMSuite.UpdateWorker.exe'
+ subprocess.run([str(csc),'/nologo','/codepage:65001','/target:winexe','/platform:x64','/optimize+','/r:System.dll','/r:System.Windows.Forms.dll','/out:'+str(worker),str(HERE/'InstallerUpdateWorker.cs')],check=True)
  exe=out/'VaM-Optimization-Suite-Installer-v0.3.exe'
- opts=['/nologo','/codepage:65001','/target:winexe','/platform:x64','/optimize+','/r:System.dll','/r:System.Core.dll','/r:System.Drawing.dll','/r:System.Windows.Forms.dll','/r:System.IO.Compression.dll','/r:System.IO.Compression.FileSystem.dll','/resource:'+str(payload)+',VaMSuite.Payload.zip','/out:'+str(exe),str(HERE/'Installer.cs'),str(HERE/'InstallerUi.cs')]
+ opts=['/nologo','/codepage:65001','/target:winexe','/platform:x64','/optimize+','/r:System.dll','/r:System.Core.dll','/r:System.Drawing.dll','/r:System.Windows.Forms.dll','/r:System.IO.Compression.dll','/r:System.IO.Compression.FileSystem.dll','/r:System.Web.Extensions.dll','/resource:'+str(payload)+',VaMSuite.Payload.zip','/resource:'+str(worker)+',VaMSuite.UpdateWorker.exe','/out:'+str(exe),str(HERE/'Installer.cs'),str(HERE/'InstallerUi.cs'),str(HERE/'InstallerUpdater.cs')]
  subprocess.run([str(csc)]+opts,check=True)
  report=out/'installer-self-test.txt'
  subprocess.run([str(exe),'--self-test',str(report)],check=True)

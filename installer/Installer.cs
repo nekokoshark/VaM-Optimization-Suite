@@ -16,7 +16,7 @@ namespace VaMSuiteInstaller {
   public const string Version = "0.3";
   [STAThread] static int Main(string[] args) {
    if(args.Length==2 && args[0]=="--self-test") {
-    try { using(var p=new Payload()){p.Verify();File.WriteAllText(args[1],"PAYLOAD_SELF_TEST_PASS "+p.Count+" entries, all embedded hashes verified",Encoding.UTF8);} return 0; }
+    try { using(var w=Assembly.GetExecutingAssembly().GetManifestResourceStream("VaMSuite.UpdateWorker.exe")){if(w==null||w.Length==0)throw new InvalidDataException("Embedded update worker missing");} using(var p=new Payload()){p.Verify();File.WriteAllText(args[1],"PAYLOAD_SELF_TEST_PASS "+p.Count+" entries, all embedded hashes verified",Encoding.UTF8);} return 0; }
     catch(Exception e){File.WriteAllText(args[1],e.ToString());return 1;}
    }
    if(args.Length==3 && args[0]=="--check-only") {

@@ -53,4 +53,4 @@ Virt-A-Mate Windows x64 优化套件。**仅目标 VaM 1.22.0.13**，实际游�
 
 **v0.2.10-preview：** 仅更新人物收藏分组卡片：在预设栏左侧展开，可点击选择区切换、名称重命名、小叉删除分组及底部加号新建；不删除人物预设或原收藏。保留 0.2.9 所有其他组件，不含新增渲染或采集改动。详见 [分组菜单说明](optimization/patches/quest3-group-drawer-r6/README.md)。
 
-**v0.3：** 修复换肤不带皮肤纹理，以及跨皮肤基底异步加载或撤销后再次换肤时贴图回退的问题。已完成真实 VR 换肤、撤销及再次换肤验收。详见 [皮肤纹理同步说明](optimization/patches/quest3-skin-texture-r7/README.md)。
+**v0.3：** 安装器启动时自动检测 GitHub 的更新正式版，确认后下载、校验、覆盖安装器并重启；修复换肤不带皮肤纹理，以及跨皮肤基底异步加载或撤销后再次换肤时贴图回退的问题。已完成真实 VR 换肤、撤销及再次换肤验收。详见 [皮肤纹理同步说明](optimization/patches/quest3-skin-texture-r7/README.md)。
