@@ -59,8 +59,8 @@ namespace VaMSuiteInstaller {
  }
  sealed class InstallerForm:Form{
   TextBox root,log;ComboBox profile,vrs;CheckBox opt,perf,fg,bc7,replace,prebuild;RoseButton browse,install,check,restore;
-  Label status,summary,sideStatus;Panel content,configHost,logHost,helpHost;RoseCard rootCard,coreCard,renderCard;
-  RoseButton nSetup,nCore,nRender,nHelp,nLog;bool busy=false,preview=false;
+  Label status,summary,sideStatus;Panel content,configHost,logHost,helpHost;GuidePane guideHost;RoseCard rootCard,coreCard,renderCard;
+  RoseButton nSetup,nCore,nRender,nHelp,nGuide,nPerfGuide,nLog;bool busy=false,preview=false;
   static Label LabelOf(string t,float size=10,bool bold=false,Color? c=null){return new Label{Text=t,Font=Theme.Font(size,bold),ForeColor=c??Theme.Text,BackColor=Color.Transparent,AutoSize=true,Margin=new Padding(0),TextAlign=ContentAlignment.MiddleLeft};}
   static Label FillLabel(string t,float size=9,bool bold=false,Color? c=null){var l=LabelOf(t,size,bold,c);l.AutoSize=false;l.Dock=DockStyle.Fill;l.TextAlign=ContentAlignment.MiddleLeft;return l;}
   static TableLayoutPanel Grid(int rows,int cols){return new TableLayoutPanel{Dock=DockStyle.Fill,RowCount=rows,ColumnCount=cols,Margin=Padding.Empty,Padding=Padding.Empty,BackColor=Color.Transparent};}
@@ -95,11 +95,11 @@ namespace VaMSuiteInstaller {
    var run=new Panel{Dock=DockStyle.Fill,BackColor=Theme.White,Margin=Padding.Empty};var runLabel=FillLabel("运行环境  /  RUNTIME",9,true,Theme.Deep);runLabel.Dock=DockStyle.None;profile=Combo("VDXR  /  OpenXR","PSP SteamVR  /  OpenXR","PICO XR  /  OpenXR","SteamVR  /  原生 OpenVR");profile.Dock=DockStyle.None;run.Controls.Add(runLabel);run.Controls.Add(profile);run.Resize+=(a2,b2)=>{runLabel.SetBounds(2,0,run.Width-4,21);profile.SetBounds(2,24,run.Width-4,29);};top.Controls.Add(run,1,0);
    // Sidebar and main panel
    var body=Grid(1,2);Cols(body,222,0);frame.Controls.Add(body,0,1);
-   var side=Grid(8,1);Rows(side,32,48,48,48,33,48,48,0);side.Padding=new Padding(16,20,16,18);side.BackColor=Theme.White;body.Controls.Add(side,0,0);
+   var side=Grid(10,1);Rows(side,32,48,48,48,33,48,48,48,48,0);side.Padding=new Padding(16,20,16,18);side.BackColor=Theme.White;body.Controls.Add(side,0,0);
    side.Controls.Add(FillLabel("安装配置",10,true,Theme.Muted),0,0);
    nSetup=Nav("01   游戏目录");nCore=Nav("02   优化模块");nRender=Nav("03   渲染模块");side.Controls.Add(nSetup,0,1);side.Controls.Add(nCore,0,2);side.Controls.Add(nRender,0,3);
-   side.Controls.Add(FillLabel("工具与帮助",10,true,Theme.Muted),0,4);nHelp=Nav("◆   功能说明");nLog=Nav("☷   运行日志");side.Controls.Add(nHelp,0,5);side.Controls.Add(nLog,0,6);
-   var badge=new RoseCard{Dock=DockStyle.Bottom,Height=88,Margin=new Padding(0,6,0,0)};var badgeGrid=Grid(2,1);Rows(badgeGrid,24,0);badgeGrid.Controls.Add(FillLabel("正式版",11,true,Theme.Deep),0,0);sideStatus=FillLabel("v"+Program.Version+"  ·  本地安装",9,false,Theme.Muted);badgeGrid.Controls.Add(sideStatus,0,1);badge.Controls.Add(badgeGrid);side.Controls.Add(badge,0,7);
+   side.Controls.Add(FillLabel("工具与帮助",10,true,Theme.Muted),0,4);nHelp=Nav("◆   功能说明");nLog=Nav("☷   运行日志");side.Controls.Add(nHelp,0,5);nGuide=Nav("图文使用指南");side.Controls.Add(nGuide,0,6);nPerfGuide=Nav("性能优化图解");side.Controls.Add(nPerfGuide,0,7);side.Controls.Add(nLog,0,8);
+   var badge=new RoseCard{Dock=DockStyle.Bottom,Height=88,Margin=new Padding(0,6,0,0)};var badgeGrid=Grid(2,1);Rows(badgeGrid,24,0);badgeGrid.Controls.Add(FillLabel("正式版",11,true,Theme.Deep),0,0);sideStatus=FillLabel("v"+Program.Version+"  ·  本地安装",9,false,Theme.Muted);badgeGrid.Controls.Add(sideStatus,0,1);badge.Controls.Add(badgeGrid);side.Controls.Add(badge,0,9);
    content=new Panel{Dock=DockStyle.Fill,BackColor=Theme.Page,Padding=new Padding(22,18,22,10)};body.Controls.Add(content,1,0);
    configHost=new Panel{Dock=DockStyle.Fill,AutoScroll=true,BackColor=Theme.Page};content.Controls.Add(configHost);
    var cfg=Grid(5,1);cfg.Dock=DockStyle.Top;cfg.Height=602;Rows(cfg,60,110,308,89,0);cfg.ColumnStyles.Add(new ColumnStyle(SizeType.Percent,100));configHost.Controls.Add(cfg);
@@ -165,8 +165,10 @@ namespace VaMSuiteInstaller {
     "在真实渲染帧之间生成补充画面，目标是改善显示连贯性；不等于游戏 CPU/物理频率翻倍，也可能有运动伪影。",
     "使用开启 VRS 同步的 V068 兼容候选，支持选择 OpenXR 启动路线；原生 OpenVR 不安装 OFXR，避免与其它补帧方案叠加。真实头显组合仍需要验收。"
    },"原项目：github.com/nekokoshark/VaM-OFXR");
-   HelpSection(help,"安装与恢复","目标 VaM 1.22.0.13",new[]{"安装器自动校验内置与官方依赖，创建对应游戏根目录 BAT，不修改全局 OpenXR 运行时设置。若遇文件冲突，默认停止或由用户选择备份替换；恢复按事务哈希执行。","启动时自动检查 GitHub 正式版本；确认后下载并校验 SHA-256，只覆盖安装器并重启，不自动修改游戏。"},"版本 0.3");
+   HelpSection(help,"安装与恢复","目标 VaM 1.22.0.13",new[]{"安装器自动校验内置与官方依赖，创建对应游戏根目录 BAT，不修改全局 OpenXR 运行时设置。若遇文件冲突，默认停止或由用户选择备份替换；恢复按事务哈希执行。","启动时自动检查 GitHub 正式版本；确认后下载并校验 SHA-256，只覆盖安装器并重启，不自动修改游戏。"},"版本 0.4");
+   HelpSection(help,"v0.4 毛发优化与依赖","默认自研 A9；两种作者模式可选",new[]{"Sally.OnePassHair.4（CC0）：对应头发 → OnePassHair；随安装器内置。","DreamVAM HairMagic 2（CC BY-SA）：对应头发 → HairMagic；内置适配宿主、作者原资源及源码署名，无需再装独立 VAR。","未内置的功能扩展：Embody 对应第一人称；UI Assist/ACE 对应服装编辑；LightLinker 对应灯光；DiviningRod 对应男性对齐；GoingGoingGone 对应男性透明。按需合法取得对应插件。"},"完整功能与依赖清单见 optimization/FEATURE-DEPENDENCIES.md");
    resizeHelp();
+   guideHost=new GuidePane();content.Controls.Add(guideHost);
    // Log page
    logHost=new Panel{Dock=DockStyle.Fill,BackColor=Theme.Page,Visible=false};content.Controls.Add(logHost);
    var lg=Grid(2,1);Rows(lg,65,0);lg.Controls.Add(Heading("运行日志","自动解包、依赖检查、组件安装和恢复过程均显示在这里。"),0,0);
@@ -176,7 +178,7 @@ namespace VaMSuiteInstaller {
    var state=new Panel{Dock=DockStyle.Fill,Margin=Padding.Empty,BackColor=Theme.White};summary=FillLabel("",11,true);status=FillLabel("就绪 · 先选游戏根目录",9,false,Theme.Muted);summary.Dock=DockStyle.None;status.Dock=DockStyle.None;state.Controls.Add(summary);state.Controls.Add(status);state.Resize+=(a,b)=>{summary.SetBounds(0,3,state.Width,25);status.SetBounds(0,30,state.Width,20);};foot.Controls.Add(state,0,0);
    var action=new FlowLayoutPanel{Dock=DockStyle.Fill,FlowDirection=FlowDirection.LeftToRight,WrapContents=false,Margin=Padding.Empty,Padding=new Padding(0,4,0,0)};
    check=ButtonOf("环境检查",112);restore=ButtonOf("恢复原文件",122);install=ButtonOf("▶  开始安装",155,true);action.Controls.Add(check);action.Controls.Add(restore);action.Controls.Add(install);foot.Controls.Add(action,1,0);
-   nSetup.Click+=(s,e)=>ShowConfig(rootCard,nSetup);nCore.Click+=(s,e)=>ShowConfig(coreCard,nCore);nRender.Click+=(s,e)=>ShowConfig(renderCard,nRender);nHelp.Click+=(s,e)=>ShowPage(helpHost,nHelp);nLog.Click+=(s,e)=>ShowPage(logHost,nLog);
+   nSetup.Click+=(s,e)=>ShowConfig(rootCard,nSetup);nCore.Click+=(s,e)=>ShowConfig(coreCard,nCore);nRender.Click+=(s,e)=>ShowConfig(renderCard,nRender);nHelp.Click+=(s,e)=>ShowPage(helpHost,nHelp);nGuide.Click+=(s,e)=>{ShowPage(guideHost,nGuide);guideHost.ShowSection(0);};nPerfGuide.Click+=(s,e)=>{ShowPage(guideHost,nPerfGuide);guideHost.ShowSection(6);};nLog.Click+=(s,e)=>ShowPage(logHost,nLog);
    profile.SelectedIndexChanged+=(s,e)=>{fg.Enabled=!busy&&profile.SelectedIndex!=3;if(profile.SelectedIndex==3)fg.Checked=false;UpdateSummary();};
    opt.CheckedChanged+=(s,e)=>{bc7.Enabled=!busy&&opt.Checked;prebuild.Enabled=!busy&&opt.Checked;perf.Enabled=!busy&&opt.Checked;if(!opt.Checked){bc7.Checked=false;perf.Checked=false;}UpdateSummary();};
    perf.CheckedChanged+=(s,e)=>UpdateSummary();bc7.CheckedChanged+=(s,e)=>UpdateSummary();vrs.SelectedIndexChanged+=(s,e)=>UpdateSummary();fg.CheckedChanged+=(s,e)=>UpdateSummary();
@@ -201,7 +203,7 @@ namespace VaMSuiteInstaller {
    }catch(Exception ex){busy=false;SetControls(true);sideStatus.Text="v"+Program.Version+"  ·  本地安装";status.Text="更新失败 · 原安装器保留";WriteLog(ex.ToString());MessageBox.Show(this,ex.Message,"安装器更新",MessageBoxButtons.OK,MessageBoxIcon.Warning);}
   }
   RoseButton Nav(string text){var b=new RoseButton(false){Text=text,Dock=DockStyle.Fill,Margin=new Padding(0,3,0,5),TextAlign=ContentAlignment.MiddleLeft,Padding=new Padding(14,0,0,0),ForeColor=Theme.Muted,Font=Theme.Font(10,true)};b.SetTint(Theme.White);return b;}
-  void ShowPage(Panel panel,RoseButton active){foreach(var p in new[]{configHost,helpHost,logHost})p.Visible=p==panel;panel.BringToFront();foreach(RoseButton n in new[]{nSetup,nCore,nRender,nHelp,nLog}){n.SetTint(n==active?Theme.Blush:Theme.White);n.ForeColor=n==active?Theme.Deep:Theme.Muted;}}
+  void ShowPage(Panel panel,RoseButton active){foreach(var p in new Panel[]{configHost,helpHost,guideHost,logHost})p.Visible=p==panel;panel.BringToFront();if(panel==guideHost)guideHost.EnsureLoaded();foreach(RoseButton n in new[]{nSetup,nCore,nRender,nHelp,nGuide,nPerfGuide,nLog}){n.SetTint(n==active?Theme.Blush:Theme.White);n.ForeColor=n==active?Theme.Deep:Theme.Muted;}}
   void ShowConfig(Control item,RoseButton active){ShowPage(configHost,active);configHost.ScrollControlIntoView(item);}
   static void HelpSection(FlowLayoutPanel list,string header,string desc,string[] items,string source){
    var card=new InfoCard(header,desc,items,source);list.Controls.Add(card);card.FitWidth(730);
@@ -219,10 +221,10 @@ namespace VaMSuiteInstaller {
   }
   void SetControls(bool enabled){foreach(Control c in new Control[]{root,browse,profile,vrs,opt,replace,install,check,restore})c.Enabled=enabled;fg.Enabled=enabled&&profile.SelectedIndex!=3;bc7.Enabled=enabled&&opt.Checked;prebuild.Enabled=enabled&&opt.Checked;perf.Enabled=enabled&&opt.Checked;}
   protected override bool ShowWithoutActivation{get{return preview||base.ShowWithoutActivation;}}
-  public static void SavePreview(string output,bool helpPage){
+  public static void SavePreview(string output,bool helpPage,bool guidePage=false){
    using(var f=new InstallerForm(true)){
     f.ShowInTaskbar=false;f.StartPosition=FormStartPosition.Manual;f.Location=new Point(-15000,-15000);f.root.Text=@"D:\Games\VaM";f.Show();Application.DoEvents();
-    if(helpPage){f.ShowPage(f.helpHost,f.nHelp);Application.DoEvents();}
+    if(helpPage){f.ShowPage(f.helpHost,f.nHelp);Application.DoEvents();}if(guidePage){f.ShowPage(f.guideHost,f.nGuide);Application.DoEvents();}
     using(var b=new Bitmap(f.Width,f.Height)){f.DrawToBitmap(b,new Rectangle(0,0,f.Width,f.Height));b.Save(output,ImageFormat.Png);}f.Close();
    }
   }

@@ -2,3 +2,6 @@
 optimization/patches/upstream-installer/*.py -text
 optimization/patches/upstream-installer/*.ps1 -text
 optimization/patches/upstream-installer/*.sha256 text eol=lf
+
+# Hash-pinned production notice must retain original bytes on checkout and archive.
+optimization/patches/hair-production-v04/HairMagic-CC-BY-SA-NOTICE.txt -text -diff

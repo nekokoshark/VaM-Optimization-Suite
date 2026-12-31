@@ -36,3 +36,6 @@ if($catalog.Count){Write-Output ('OPTIONAL_ATOM_CATALOGUE_PRESENT: '+($catalog -
 else{Write-Output 'OPTIONAL_ATOM_CATALOGUE_NOT_FOUND: Check the dependencies of your UIAssist package.'}
 if($partial){Write-Output 'OPTIONAL_DEPENDENCY_SCAN_PARTIAL: linked or unreadable folders were not traversed; results may be incomplete.'}
 Write-Output 'OPTIONAL_UIASSIST_SETUP: Add UIAssist.cslist via VaM Session Plugins / Add Plugin, then enable it. Package presence cannot prove the plugin is active or provides ACE; unsupported versions use native Clothing.'
+
+Write-Output "HAIR_DEPENDENCIES: Sally.OnePassHair.4 (CC0) = Hair / One Pass Hair; included in Performance install."
+Write-Output "HAIR_DEPENDENCIES: DreamVAM HairMagic 2 (CC BY-SA) = Hair / Hair Magic; adapted host, source and attribution included; no separate VAR required."

@@ -1,4 +1,4 @@
-﻿param(
+param(
  [Parameter(Mandatory=$true)][string]$GameRoot,
  [Parameter(Mandatory=$true)][ValidateSet('VDXR','PSP-SteamVR','PICOXR')][string]$Profile,
  [switch]$Check,
@@ -56,8 +56,15 @@ foreach($p in $lock.coreTarget.PSObject.Properties){
  if((Hash (Join-Path $root $p.Name)) -ne $p.Value){throw "Optimization dependency missing/different: $($p.Name)"}
 }
 foreach($p in $lock.accelerationPayload.PSObject.Properties){
- if((Hash (Join-Path $root $p.Name)) -ne $p.Value){throw "Optimization dependency missing/different: $($p.Name)"}
+ $expected=$p.Value
+ if($p.Name -eq $lock.quest3Compatibility.path){
+  $expected=$lock.quest3Compatibility.sha256
+  if(!$skipPerf){$expected=(@($lock.hairProduction.files|Where-Object{$_.path -eq $p.Name}))[0].sha256}
+ }elseif($p.Name -eq $lock.memoryCompatibility.path){$expected=$lock.memoryCompatibility.sha256}
+ if((Hash (Join-Path $root $p.Name)) -ne $expected){throw "Optimization dependency missing/different: $($p.Name)"}
 }
+if((Hash (Join-Path $root $lock.textureCacheWarm.path)) -ne $lock.textureCacheWarm.sha256){throw 'Texture cache warm dependency missing/different'}
+if(!$skipPerf){foreach($h in $lock.hairProduction.files){if((Hash (Join-Path $root $h.path)) -ne $h.sha256){throw "Hair dependency missing/different: $($h.path)"}}}
 $state=Join-Path $root 'VaMSuiteOptimization\state.json'
 if(Test-Path -LiteralPath $state){if((Get-Content -LiteralPath $state -Raw|ConvertFrom-Json).status -ne 'installed'){throw 'Optimization suite not in installed state'}}
 $exe=RequireFile (Join-Path $root 'VaM.exe')

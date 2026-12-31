@@ -32,7 +32,7 @@
       "VaM_Data/Managed/Assembly-CSharp.dll": "2440172dcd4fc5bf71b677fc464cc26d7ea0e8d5289209c37217f7870df6875c",
       "Mono/EmbedRuntime/mono.dll": "4829439127752424c4ee6d42c3e379337e125a470df51492ae2493455a336201",
       "PerformancePatches/SkinMeshPartDLL.dll": "651908b5dccb5923ab4075dd4375ff6fa103e03fcac7d2d4e23e6a638911865e",
-      "BepInEx/plugins/VaM.Performance/VaM.Performance.dll": "39cf3a3d8a974c4c54520f1aae2cb2a52a9879728afdc38f4c0bb95a6b46f590",
+      "BepInEx/plugins/VaM.Performance/VaM.Performance.dll": "4dbca56df1725f0979eafa7e7dfd4a6960cab6efeeb2b170b1d6924dd8d678f5",
       "Custom/Scripts/DiorBear/GPUToolsOptimized/gputoolsoptimized.assetbundle": "a5912d1729b85eda8db5ef0e37ae1fb498151ef4b8dde3d5978a14807087a8ff"
     },
     "accelerationPayload": {
@@ -264,6 +264,85 @@
       "path": "BepInEx/plugins/VaMTextureCache/VaM.TextureCacheWarm.dll",
       "file": "patches/texture-cache-warm/VaM.TextureCacheWarm.dll",
       "sha256": "ec1d8f0ecb14cd81b5c21833ba460d36f53d44949dca6875f469d7ff79958376"
+    },
+    "hairProduction": {
+      "revision": "20261231-dense-onepass-hair-modes",
+      "files": [
+        {
+          "file": "patches/hair-production-v04/VaM.Performance.dll",
+          "path": "BepInEx/plugins/VaM.Performance/VaM.Performance.dll",
+          "sha256": "4dbca56df1725f0979eafa7e7dfd4a6960cab6efeeb2b170b1d6924dd8d678f5",
+          "owner": "performance",
+          "feature": "Native multi-light hair + AA compatibility",
+          "baseSha256": "39cf3a3d8a974c4c54520f1aae2cb2a52a9879728afdc38f4c0bb95a6b46f590"
+        },
+        {
+          "file": "patches/hair-production-v04/VaM.AudioDiskCache.dll",
+          "path": "BepInEx/plugins/VaM.Performance/VaM.AudioDiskCache.dll",
+          "sha256": "a19d29b3741c89ba993af0495d49a471053e5c4c1d52ddae5aaeb7a3a40b7a0a",
+          "owner": "performance",
+          "feature": "Internal Performance assembly dependency"
+        },
+        {
+          "file": "patches/hair-production-v04/Quest3TriggerUI.payload.dll.disabled",
+          "path": "BepInEx/plugins/Quest3TriggerUI/Quest3TriggerUI.payload.dll.disabled",
+          "sha256": "665595086a1d7631dc8f4dc9e90ec01ab88037630cf58e6ef601713a4eed49b8",
+          "owner": "acceleration",
+          "feature": "Hair radial menu",
+          "baseSha256": "23b7dd38e5c512595740fe2d809647c842893891d2ca3ea8dfe394f2a61a3435"
+        },
+        {
+          "file": "patches/hair-production-v04/Aery.HairMagic.SharedHost.dll",
+          "path": "BepInEx/plugins/Quest3TriggerUI/Aery.HairMagic.SharedHost.dll",
+          "sha256": "b028d8c7cc250109f7ecf57dee1d27b9c7721e19bc7384c04eb67553a6c40882",
+          "owner": "acceleration",
+          "feature": "Hair Magic shared host"
+        },
+        {
+          "file": "patches/hair-production-v04/Aery.OnePassHairControl.dll",
+          "path": "BepInEx/plugins/Quest3TriggerUI/Aery.OnePassHairControl.dll",
+          "sha256": "aeaf0798433bd4e3b394ea3a1aa4b1d5e10182c56734edd1f99a90dfae10aa07",
+          "owner": "acceleration",
+          "feature": "Hair mode controller; default shadow samples 9"
+        },
+        {
+          "file": "patches/hair-production-v04/Sally.OnePassHair.4.var",
+          "path": "AddonPackages/Sally.OnePassHair.4.var",
+          "sha256": "0a6c29f37b17716fd9b4232b9e69e5dee7362ce28b92ce2f5a88e4a2c87be604",
+          "owner": "acceleration",
+          "feature": "One Pass Hair (CC0)"
+        },
+        {
+          "file": "patches/hair-production-v04/HairMagic-CC-BY-SA-Source.zip",
+          "path": "BepInEx/plugins/Quest3TriggerUI/HairMagic-CC-BY-SA-Source.zip",
+          "sha256": "a40c2eebe5fb014b6656509946e5b08971daa43e9bd7f14bf59ea35cf0ea792e",
+          "owner": "acceleration",
+          "feature": "Hair Magic CC BY-SA attribution and corresponding source"
+        },
+        {
+          "file": "patches/hair-production-v04/HairMagic-CC-BY-SA-NOTICE.txt",
+          "path": "BepInEx/plugins/Quest3TriggerUI/HairMagic-CC-BY-SA-NOTICE.txt",
+          "sha256": "b1904ac44c87f3dea123916f59e3ac1d5b4dd309e6d29d84431b35961ddb6b2b",
+          "owner": "acceleration",
+          "feature": "Hair Magic CC BY-SA attribution and corresponding source"
+        }
+      ],
+      "dependencies": [
+        {
+          "name": "Sally.OnePassHair.4.var",
+          "function": "Hair / One Pass Hair",
+          "license": "CC0",
+          "embedded": true,
+          "sha256": "0a6c29f37b17716fd9b4232b9e69e5dee7362ce28b92ce2f5a88e4a2c87be604"
+        },
+        {
+          "name": "DreamVAM.HairMagic.2.var",
+          "function": "Hair / Hair Magic",
+          "license": "CC BY-SA 4.0",
+          "embedded": true,
+          "distribution": "adapted shared host with original bundle embedded; source and notice included; do not install independent VAR"
+        }
+      ]
     }
   }
 }

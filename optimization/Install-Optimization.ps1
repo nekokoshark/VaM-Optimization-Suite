@@ -277,7 +277,9 @@ if($Action -eq 'Check' -and (Test-Path -LiteralPath $stateFile)){
   }
   $qpath=Child $root $lock.quest3Compatibility.path; $qsha=Sha $qpath
   Write-Output "INSTALLED_QUEST3_SHA256 $qsha"
-  if($qsha -ne $lock.quest3Compatibility.sha256){Write-Warning 'Quest3 payload differs from current release; not approved as an install base.'}
+  $qexpected=$lock.quest3Compatibility.sha256
+  if($existing.performance){$qexpected=(@($lock.hairProduction.files|Where-Object{$_.path -eq $lock.quest3Compatibility.path}))[0].sha256}
+  if($qsha -ne $qexpected){Write-Warning 'Quest3 payload differs from current release; not approved as an install base.'}
   $mpath=Child $root $lock.memoryCompatibility.path; $msha=Sha $mpath
   Write-Output "INSTALLED_MEMORY_SHA256 $msha"
   $wpath=Child $root $lock.textureCacheWarm.path; $wsha=Sha $wpath
@@ -366,6 +368,48 @@ $common[$wrel]=$warm.sha256
 $am|ConvertTo-Json -Depth 30|Set-Content -LiteralPath (Join-Path $acc 'VaMAcceleration/components.json') -Encoding UTF8
 Write-Output "TEXTURE_CACHE_WARM_PASS revision=$($warm.revision); original cache path and upstream archive unchanged."
 
+# Stage the independently locked hair release in the existing two upstream journals.
+# No third parallel installer, experimental MRS output, or local user settings.
+if(!$SkipPerformance){
+ foreach($h in $lock.hairProduction.files){
+  $rel=$h.path;$src=Child $PSScriptRoot $h.file
+  if((Sha $src) -ne $h.sha256){throw "Hair production checksum mismatch: $rel"}
+  NoReparse (Child $root $rel) $root
+  $hasBase=($h.PSObject.Properties['baseSha256'] -ne $null)
+  if($h.owner -eq 'acceleration'){
+   $dst=Child (Join-Path $acc 'VaMAcceleration/payload') $rel
+   $entry=$am.payload.PSObject.Properties[$rel]
+   if(@($pm.files|Where-Object{$_.path -eq $rel}).Count){throw "Hair Acc overlaps Performance: $rel"}
+   if($hasBase){
+    if(!$entry -or $entry.Value -ne $h.baseSha256 -or (Sha $dst) -ne $h.baseSha256){throw "Hair Acc base mismatch: $rel"}
+    $entry.Value=$h.sha256
+   }else{
+    if($entry -or $common.ContainsKey($rel) -or (Test-Path -LiteralPath $dst)){throw "Hair Acc duplicate: $rel"}
+    $am.payload|Add-Member -NotePropertyName $rel -NotePropertyValue $h.sha256
+   }
+   $common[$rel]=$h.sha256
+  }elseif($h.owner -eq 'performance'){
+   if($common.ContainsKey($rel)){throw "Hair Performance overlaps Acc: $rel"}
+   $dst=Child (Join-Path $perf 'VaMPerformance/payload') $rel
+   $entry=@($pm.files|Where-Object{$_.path -eq $rel})
+   if($hasBase){
+    if($entry.Count -ne 1 -or $entry[0].sha256 -ne $h.baseSha256 -or (Sha $dst) -ne $h.baseSha256){throw "Hair Performance base mismatch: $rel"}
+    $entry[0].sha256=$h.sha256
+   }else{
+    if($entry.Count -or (Test-Path -LiteralPath $dst)){throw "Hair Performance duplicate: $rel"}
+    $pm.files=@($pm.files)+@([pscustomobject]@{path=$rel;sha256=$h.sha256;preserveExisting=$false})
+   }
+  }else{throw "Unknown hair owner: $($h.owner)"}
+  New-Item -ItemType Directory -Path (Split-Path -Parent $dst) -Force|Out-Null
+  Copy-Item -LiteralPath $src -Destination $dst -Force
+  if((Sha $dst) -ne $h.sha256){throw "Hair stage checksum mismatch: $rel"}
+ }
+ $am|ConvertTo-Json -Depth 30|Set-Content -LiteralPath (Join-Path $acc 'VaMAcceleration/components.json') -Encoding UTF8
+ # Performance's upstream manifest uses BOM-compatible PowerShell JSON.
+ $pm|ConvertTo-Json -Depth 30|Set-Content -LiteralPath (Join-Path $perf 'VaMPerformance/payload.json') -Encoding UTF8
+ Write-Output "HAIR_PRODUCTION_STAGE_PASS files=$(@($lock.hairProduction.files).Count); dense native One Pass; optional alternate modes; MRS disabled."
+}
+
 # Upstream Acc installer always prepares caches and may apply its known, hash-matched Naturalis package edits.
 # Default NO BC7; external cache requires an explicit flag.
 $prefs=Join-Path $root 'prefs.json';$cache='Cache'
@@ -435,6 +479,7 @@ try{
  }
  foreach($p in $lock.coreTarget.PSObject.Properties){if($SkipPerformance -and !$common.ContainsKey($p.Name)){continue};if((Sha (Child $root $p.Name)) -ne $p.Value){throw "Post-install core mismatch: $($p.Name)"}}
  foreach($p in $am.payload.PSObject.Properties){if((Sha (Child $root $p.Name)) -ne $p.Value){throw "Post-install Acc payload mismatch: $($p.Name)"}}
+ if(!$SkipPerformance){foreach($h in $lock.hairProduction.files){if((Sha (Child $root $h.path)) -ne $h.sha256){throw "Post-install hair component mismatch: $($h.path)"}}}
  Install-QuestData $state
  Install-Adapters $state
  $state.status='installed';Save-Suite $state

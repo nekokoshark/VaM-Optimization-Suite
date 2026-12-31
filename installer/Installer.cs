@@ -13,10 +13,10 @@ using System.Windows.Forms;
 
 namespace VaMSuiteInstaller {
  static class Program {
-  public const string Version = "0.3";
+  public const string Version = "0.4";
   [STAThread] static int Main(string[] args) {
    if(args.Length==2 && args[0]=="--self-test") {
-    try { using(var w=Assembly.GetExecutingAssembly().GetManifestResourceStream("VaMSuite.UpdateWorker.exe")){if(w==null||w.Length==0)throw new InvalidDataException("Embedded update worker missing");} using(var p=new Payload()){p.Verify();File.WriteAllText(args[1],"PAYLOAD_SELF_TEST_PASS "+p.Count+" entries, all embedded hashes verified",Encoding.UTF8);} return 0; }
+    try { using(var w=Assembly.GetExecutingAssembly().GetManifestResourceStream("VaMSuite.UpdateWorker.exe")){if(w==null||w.Length==0)throw new InvalidDataException("Embedded update worker missing");} using(var p=new Payload()){p.Verify();foreach(string n in new[]{"radial-overview.png","radial-functions-1.png","radial-functions-2.png","radial-hair.png","keyboard.png","bindings.png","performance-loading.png","performance-cpu.png","performance-hair-lighting.png","performance-hair.png","performance-vr.png"})using(var img=p.ReadGuideImage(n)){if(img.Width<1000||img.Height<700)throw new InvalidDataException("Guide size");}File.WriteAllText(args[1],"PAYLOAD_SELF_TEST_PASS "+p.Count+" entries, all embedded hashes verified; GUIDE_IMAGES_PASS 11",Encoding.UTF8);} return 0; }
     catch(Exception e){File.WriteAllText(args[1],e.ToString());return 1;}
    }
    if(args.Length==3 && args[0]=="--check-only") {
@@ -26,7 +26,7 @@ namespace VaMSuiteInstaller {
     } catch(Exception ex){lines.Add(ex.ToString());File.WriteAllLines(args[2],lines.ToArray(),Encoding.UTF8);return 1;}
    }
    Application.EnableVisualStyles();Application.SetCompatibleTextRenderingDefault(false);
-   if(args.Length==2 && (args[0]=="--preview" || args[0]=="--preview-help")){InstallerForm.SavePreview(args[1],args[0]=="--preview-help");return 0;}
+   if(args.Length==2 && (args[0]=="--preview" || args[0]=="--preview-help" || args[0]=="--preview-guide")){InstallerForm.SavePreview(args[1],args[0]=="--preview-help",args[0]=="--preview-guide");return 0;}
    Application.Run(new InstallerForm());return 0;
   }
  }
@@ -49,6 +49,17 @@ namespace VaMSuiteInstaller {
    if(zip.Entries.Count!=hashes.Count+1)throw new InvalidDataException("Unexpected payload entries");
    foreach(var kv in hashes){var entry=zip.GetEntry(kv.Key);if(entry==null)throw new InvalidDataException("Missing "+kv.Key);
     using(var s=entry.Open())using(var sha=SHA256.Create())if(Hex(sha.ComputeHash(s))!=kv.Value)throw new InvalidDataException("Checksum mismatch "+kv.Key);}
+  }
+  public Bitmap ReadGuideImage(string name){
+   if(Path.GetFileName(name)!=name || !name.EndsWith(".png",StringComparison.OrdinalIgnoreCase))throw new InvalidDataException("Invalid guide name");
+   string path="guide/"+name,expected;
+   if(!hashes.TryGetValue(path,out expected))throw new InvalidDataException("Guide not included: "+name);
+   var entry=zip.GetEntry(path);if(entry==null)throw new InvalidDataException("Guide missing: "+name);
+   using(var b=new MemoryStream()){
+    using(var s=entry.Open())s.CopyTo(b);
+    b.Position=0;using(var sha=SHA256.Create())if(Hex(sha.ComputeHash(b))!=expected)throw new InvalidDataException("Guide checksum: "+name);
+    b.Position=0;using(var image=Image.FromStream(b))return new Bitmap(image);
+   }
   }
   public static string SafePath(string root,string rel){
    if(Path.IsPathRooted(rel)||rel.Split('/','\\').Contains(".."))throw new InvalidDataException("Unsafe path");

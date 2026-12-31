@@ -1,14 +1,14 @@
 # VaM Optimization Suite — 1.22.0.13
 
-Virt-A-Mate Windows x64 优化套件。**仅目标 VaM 1.22.0.13**，实际游戏文件哈希决定兼容性，不根据安装文件夹名。两套相互独立的安装器可以单独使用；需要叠加时建议先安装优化包，再安装渲染包；卸载顺序相反。当前为 v0.3 正式版；各 VR 运行时组合、画质及性能收益仍需跨主机实测。
+Virt-A-Mate Windows x64 优化套件。**仅目标 VaM 1.22.0.13**，实际游戏文件哈希决定兼容性，不根据安装文件夹名。两套相互独立的安装器可以单独使用；需要叠加时建议先安装优化包，再安装渲染包；卸载顺序相反。当前为 v0.4；各 VR 运行时组合、画质及性能收益仍需跨主机实测。
 
 ## 图形安装器（推荐）
 
-[直接下载 Windows EXE 安装器 v0.3](https://github.com/nekokoshark/VaM-Optimization-Suite/releases/download/v0.3/VaM-Optimization-Suite-Installer-v0.3.exe)（约 71 MB）。可自行选择游戏根目录、VDXR／PSP SteamVR OpenXR／PICO XR／原生 SteamVR OpenVR，以及基础整合、Performance、VRS、OFXR、BC7；自动处理依赖下载、校验和缓存。安装后在游戏根目录生成对应 BAT。详见 [安装器说明](installer/README.md)及 [v0.3 更新与完整依赖清单](https://github.com/nekokoshark/VaM-Optimization-Suite/releases/tag/v0.2.10-preview)。
+[直接下载 Windows EXE 安装器 v0.4](https://github.com/nekokoshark/VaM-Optimization-Suite/releases/download/v0.4/VaM-Optimization-Suite-Installer-v0.4.exe)（约 90 MB）。可自行选择游戏根目录、VDXR／PSP SteamVR OpenXR／PICO XR／原生 SteamVR OpenVR，以及基础整合、Performance、VRS、OFXR、BC7；自动处理依赖下载、校验和缓存。安装后在游戏根目录生成对应 BAT。详见 [安装器说明](installer/README.md)及 [v0.4 功能与依赖清单](optimization/FEATURE-DEPENDENCIES.md)。
 
 ## 批处理方案（高级用户）
 
-前往 [Releases](https://github.com/nekokoshark/VaM-Optimization-Suite/releases) 下载 **VaM-Optimization-Suite-0.3.zip**，解压并退出 VaM。不要把 ZIP 里的脚本直接放到旧游戏再覆盖全部文件。
+前往 [Releases](https://github.com/nekokoshark/VaM-Optimization-Suite/releases) 下载 **VaM-Optimization-Suite-0.4.zip**，解压并退出 VaM。不要把 ZIP 里的脚本直接放到旧游戏再覆盖全部文件。
 
 ### A. 四项优化整合（可独立使用）
 
@@ -54,3 +54,12 @@ Virt-A-Mate Windows x64 优化套件。**仅目标 VaM 1.22.0.13**，实际游�
 **v0.2.10-preview：** 仅更新人物收藏分组卡片：在预设栏左侧展开，可点击选择区切换、名称重命名、小叉删除分组及底部加号新建；不删除人物预设或原收藏。保留 0.2.9 所有其他组件，不含新增渲染或采集改动。详见 [分组菜单说明](optimization/patches/quest3-group-drawer-r6/README.md)。
 
 **v0.3：** 安装器启动时自动检测 GitHub 的更新正式版，确认后下载、校验、覆盖安装器并重启；修复换肤不带皮肤纹理，以及跨皮肤基底异步加载或撤销后再次换肤时贴图回退的问题。已完成真实 VR 换肤、撤销及再次换肤验收。详见 [皮肤纹理同步说明](optimization/patches/quest3-skin-texture-r7/README.md)。
+
+
+## v0.4 图文指南及毛发优化
+
+- [图文使用指南：圆盘、键盘、绑定快捷键](installer/USAGE-GUIDE.md)；安装器左侧可离线查看和放大。
+- [功能与依赖对照表](optimization/FEATURE-DEPENDENCIES.md)。
+- 内置自研按灯光特征自动选择的毛发近似补光与高分辨率多灯融合、OnePassHair 与 HairMagic 两种可选互斥模式。默认自研 A9；保留 4× AA，不启用紧凑 MRS。
+
+- [性能优化原理与实测收益](installer/PERFORMANCE-GUIDE.md)，含五页因果图和测试边界。

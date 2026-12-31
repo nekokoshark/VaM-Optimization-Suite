@@ -55,3 +55,8 @@ python .\installer\Build-Installer.py
 ## 0.3 换肤纹理同步
 
 换肤同时应用源预设中的皮肤基底与皮肤、牙齿、舌头和口腔纹理路径；支持本地预设和 VAR 路径。跨基底时同步更新异步恢复数据，避免加载结束后回退。撤销及再次换肤经真实 VR 测试通过。
+
+
+## v0.4
+
+详见 [图文使用指南](USAGE-GUIDE.md) 与 [功能及依赖](../optimization/FEATURE-DEPENDENCIES.md)。选择 Performance 时安装最新毛发完整配套；保留清晰回滚。未选择 Performance 时维持既有核心与圆盘版本。

@@ -1,0 +1,8 @@
+HairMagic Shared Host, adaptation of DreamVAM HairMagic v2.
+Original work: DreamVAM, HairMagic v2 (DreamVAM.HairMagic.2.var), https://hub.virtamate.com/resources/hairmagic.72147/
+Original VAR SHA-256 992FB31E3DB780405BF6BE71CE24F338641FD60D897584ED613F7AE902EFA2B5.
+Author shader/compute asset bundle SHA-256 FF14E864DEC3D27EFC9A41E09E8A73E20500B5F744326AB537DBD89AEF735950, unmodified and embedded.
+License: Creative Commons Attribution-ShareAlike (CC BY-SA), https://creativecommons.org/licenses/by-sa/4.0/
+Modifications: shared single-camera publisher, conservative all-person light/renderer identity admission, independent per-hair strips, generation registration and exact local 4x capture/restore protocol, source-level runtime/controller adaptation. Author's original package remains unmodified.
+Adapted source and embedded resource supplied in Source; build.ps1 reproduces the managed runtime using the installed Unity/VaM assemblies. Independent native local-AA and controller are separate components.2026-12-31 switch recovery: non-instantiating sharedMaterial shader inspection; restore exact renderer enable lease across material/LOD changes.
+2026-12-31 camera admission correction: honor VaM global mirror disable and disabled renderer; preserve active foreign-camera and live-mirror guards, with precise rejection reason.

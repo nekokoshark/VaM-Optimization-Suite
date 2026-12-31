@@ -105,3 +105,7 @@ See [UI Assist compatibility and dependency notes](UIASSIST-COMPATIBILITY.md). T
 ### v0.2.6-preview：完整人物编辑菜单
 
 单一 Quest3TriggerUI payload 升级至 4.6.356 完整功能兼容版，保留本地 11 项人物编辑、撤销、场景原始基线和保存开关；仍通过固定 r5 的原事务安装和恢复。详见 [构建与校验说明](patches/quest3-full-4356/README.md)。
+
+## v0.4
+
+详见 [图文使用指南](../installer/USAGE-GUIDE.md) 与 [功能及依赖](FEATURE-DEPENDENCIES.md)。选择 Performance 时安装最新毛发完整配套；保留清晰回滚。未选择 Performance 时维持既有核心与圆盘版本。
