@@ -569,6 +569,31 @@
         }
       ]
     },
-    "certificationScope": "scoped_03_install_restore_and_independent_component_validation_not_full_gameplay_or_security_certification"
+    "certificationScope": "scoped_03_install_restore_and_independent_component_validation_not_full_gameplay_or_security_certification",
+    "preserveCore03": {
+      "file": "q3/Quest3TriggerUI.preserve-core.dll.disabled",
+      "sha256": "a8d92af34d173451026ca94bc7361bf47403556377d8a9e12dc5c5376e5ce481",
+      "status": "isolated_runtime_candidate_unknown_core_seven_modules_verified",
+      "memoryFile": "preserve/Aery.VaM03.MemoryPreserveCandidate.dll",
+      "memorySha256": "4eedd702e9dc161d282e31a9e4a8690f0760e752cbc97ec4fa1a9148f5244ccc",
+      "payloadFiles": [
+        {
+          "file": "q3/Quest3TriggerUI.preserve-core.dll.disabled",
+          "sha256": "a8d92af34d173451026ca94bc7361bf47403556377d8a9e12dc5c5376e5ce481"
+        },
+        {
+          "file": "preserve/Mono.Cecil.dll",
+          "sha256": "7ae470288fff4a402899c254d0a76cefef55877f5c54f96e83c797cc5bb6e2f6"
+        },
+        {
+          "file": "preserve/PreserveTypeContract.dll",
+          "sha256": "9bd6c923c771365c0f1ee38177c2ee11bf28238a130b36525708538e64326f5a"
+        },
+        {
+          "file": "preserve/Aery.VaM03.MemoryPreserveCandidate.dll",
+          "sha256": "4eedd702e9dc161d282e31a9e4a8690f0760e752cbc97ec4fa1a9148f5244ccc"
+        }
+      ]
+    }
   }
 }

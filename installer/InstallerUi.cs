@@ -1,3 +1,4 @@
+using System.Linq;
 using System;
 using System.Drawing;
 using System.Diagnostics;
@@ -64,6 +65,7 @@ namespace VaMSuiteInstaller {
   readonly InstallerProgressState progressState=new InstallerProgressState();readonly Stopwatch workClock=new Stopwatch();readonly System.Windows.Forms.Timer progressTimer=new System.Windows.Forms.Timer{Interval=1000};readonly System.Windows.Forms.Timer routeTimer=new System.Windows.Forms.Timer{Interval=300};Panel content,configHost,logHost,helpHost,legacyHelpHost,coreHeading,optRow,perfRow,prebuildRow,bc7Row,fgRow;GuidePane guideHost;RoseCard rootCard,coreCard,renderCard;
   RoseButton nSetup,nCore,nRender,nHelp,nGuide,nPerfGuide,nLog;bool busy=false,preview=false,switchingVersion=false;
   int priorVersionIndex=0, priorProfileIndex=0;
+  EnvironmentReport environment;
   sealed class ModuleSelection {public bool Opt,Perf,Bc7,Prebuild,Fg,Replace;public string Vrs;}
   readonly ModuleSelection modules13=new ModuleSelection{Opt=true,Perf=true,Prebuild=true,Fg=true,Replace=true,Vrs="auto"};
   readonly ModuleSelection modules03=new ModuleSelection{Opt=true,Replace=true,Vrs="none"};
@@ -114,7 +116,7 @@ namespace VaMSuiteInstaller {
    rootCard=new RoseCard{Dock=DockStyle.Fill,Margin=new Padding(0,0,0,12)};var pathgrid=Grid(5,1);Rows(pathgrid,29,40,36,32,0);pathgrid.Controls.Add(FillLabel("游戏根目录",12,true),0,0);var pathrow=Grid(1,2);Cols(pathrow,0,100);root=new TextBox{Dock=DockStyle.Fill,Font=Theme.Font(11),BackColor=Theme.White,ForeColor=Theme.Text,BorderStyle=BorderStyle.FixedSingle,Margin=new Padding(0,3,12,0)};pathrow.Controls.Add(root,0,0);browse=ButtonOf("浏览目录",95);browse.Dock=DockStyle.Fill;browse.Margin=Padding.Empty;pathrow.Controls.Add(browse,1,0);pathgrid.Controls.Add(pathrow,0,1);
    var versionRow=Grid(1,2);Cols(versionRow,104,0);versionRow.Controls.Add(FillLabel("\u6e38\u620f\u7248\u672c",10,true),0,0);
    gameVersion=Combo(VersionProfile.For(VersionProfile.V13).DisplayName,VersionProfile.For(VersionProfile.V03).DisplayName);gameVersion.AccessibleName="VaM game version";versionRow.Controls.Add(gameVersion,1,0);pathgrid.Controls.Add(versionRow,0,2);
-   versionHint=FillLabel("",9,false,Theme.Deep);pathgrid.Controls.Add(versionHint,0,3);routeHint=FillLabel("选择 VaM 游戏根目录后自动识别已有运行路线。",8.5f,false,Theme.Deep);pathgrid.Controls.Add(routeHint,0,4);routeTimer.Tick+=(a,b)=>{routeTimer.Stop();routeHint.Text=RenderRoutePolicy.Inventory(root.Text);};root.TextChanged+=(a,b)=>{routeTimer.Stop();routeTimer.Start();};rootCard.Controls.Add(pathgrid);cfg.Controls.Add(rootCard,0,1);
+   versionHint=FillLabel("",9,false,Theme.Deep);pathgrid.Controls.Add(versionHint,0,3);routeHint=FillLabel("选择 VaM 游戏根目录后自动识别已有运行路线。",8.5f,false,Theme.Deep);pathgrid.Controls.Add(routeHint,0,4);routeTimer.Tick+=(a,b)=>{routeTimer.Stop();routeHint.Text=RenderRoutePolicy.Inventory(root.Text);};root.TextChanged+=(a,b)=>{ResetEnvironment();routeTimer.Stop();routeTimer.Start();};rootCard.Controls.Add(pathgrid);cfg.Controls.Add(rootCard,0,1);
    browse.Click+=(s,e)=>{using(var d=new FolderBrowserDialog()){d.Description="请选择包含 VaM.exe 和 VaM_Data 的文件夹";if(Directory.Exists(root.Text))d.SelectedPath=root.Text;if(d.ShowDialog()==DialogResult.OK)root.Text=d.SelectedPath;}};
    var cards=Grid(1,2);cards.ColumnStyles.Add(new ColumnStyle(SizeType.Percent,50));cards.ColumnStyles.Add(new ColumnStyle(SizeType.Percent,50));cfg.Controls.Add(cards,0,2);
    coreCard=new RoseCard{Dock=DockStyle.Fill,Margin=new Padding(0,0,8,12)};cards.Controls.Add(coreCard,0,0);var core=Grid(5,1);Rows(core,45,58,58,58,0);
@@ -205,14 +207,48 @@ namespace VaMSuiteInstaller {
    action.Controls.Add(dependencyCheck,2,1);foot.Controls.Add(action,1,0);
    dependencyCheck.Click+=(s,e)=>OpenDependencyCheck();
    nSetup.Click+=(s,e)=>ShowConfig(rootCard,nSetup);nCore.Click+=(s,e)=>ShowConfig(coreCard,nCore);nRender.Click+=(s,e)=>ShowConfig(renderCard,nRender);nHelp.Click+=(s,e)=>ShowPage(SelectedVersion.IsLegacy?legacyHelpHost:helpHost,nHelp);nGuide.Click+=(s,e)=>{if(!SelectedVersion.IsLegacy){ShowPage(guideHost,nGuide);guideHost.ShowSection(0);}};nPerfGuide.Click+=(s,e)=>{if(!SelectedVersion.IsLegacy){ShowPage(guideHost,nPerfGuide);guideHost.ShowSection(6);}};nLog.Click+=(s,e)=>ShowPage(logHost,nLog);
-   gameVersion.SelectedIndexChanged+=(s,e)=>{brandSub.Text="OPTIMIZATION SUITE   /   "+SelectedVersion.GameVersion;SwitchVersion();};
-   profile.SelectedIndexChanged+=(s,e)=>{if(switchingVersion)return;if(profile.SelectedIndex==3||priorProfileIndex==3)fg.Checked=false;priorProfileIndex=profile.SelectedIndex;SetControls(!busy);UpdateSummary();};
+   gameVersion.SelectedIndexChanged+=(s,e)=>{ResetEnvironment();brandSub.Text="OPTIMIZATION SUITE   /   "+SelectedVersion.GameVersion;SwitchVersion();};
+   profile.SelectedIndexChanged+=(s,e)=>{if(switchingVersion)return;ResetEnvironment();if(profile.SelectedIndex==3||priorProfileIndex==3)fg.Checked=false;priorProfileIndex=profile.SelectedIndex;SetControls(!busy);UpdateSummary();};
    opt.CheckedChanged+=(s,e)=>{if(switchingVersion)return;if(!opt.Checked){bc7.Checked=false;perf.Checked=false;}SetControls(!busy);UpdateSummary();};
-   perf.CheckedChanged+=(s,e)=>{if(!switchingVersion)UpdateSummary();};bc7.CheckedChanged+=(s,e)=>{if(!switchingVersion)UpdateSummary();};vrs.SelectedIndexChanged+=(s,e)=>{if(!switchingVersion){SetControls(!busy);UpdateSummary();}};fg.CheckedChanged+=(s,e)=>{if(!switchingVersion)UpdateSummary();};
-   check.Click+=(s,e)=>Start(true,false);install.Click+=(s,e)=>Start(false,false);restore.Click+=(s,e)=>Start(false,true);
+   perf.CheckedChanged+=(s,e)=>{if(!switchingVersion)UpdateSummary();};bc7.CheckedChanged+=(s,e)=>{if(!switchingVersion)UpdateSummary();};vrs.SelectedIndexChanged+=(s,e)=>{if(!switchingVersion){ResetEnvironment();SetControls(!busy);UpdateSummary();}};replace.CheckedChanged+=(s,e)=>{if(!switchingVersion)ResetEnvironment();};fg.CheckedChanged+=(s,e)=>{if(!switchingVersion)UpdateSummary();};
+   check.Click+=(s,e)=>CheckEnvironment();install.Click+=(s,e)=>Start(false,false);restore.Click+=(s,e)=>Start(false,true);
    FormClosing+=(s,e)=>{if(busy){e.Cancel=true;MessageBox.Show("安装或检查仍在运行，请等待完成。",Text);}};
    ShowConfig(rootCard,nSetup);SetControls(true);UpdateSummary();
    if(!preview)Shown+=(s,e)=>CheckForInstallerUpdate();
+  }
+  void ResetEnvironment(){if(environment==null)return;environment=null;ApplyVersionLabels();SetControls(!busy);UpdateSummary();}
+  async void CheckEnvironment(){
+   if(busy)return;if(String.IsNullOrWhiteSpace(root.Text)){ShowConfig(rootCard,nSetup);MessageBox.Show("请选择 VaM 根目录",Text);return;}
+   environment=null;ApplyVersionLabels();var job=BuildJob(true,false);
+   busy=true;SetControls(false);log.Clear();status.Text="正在只读检查游戏文件…";progressTitle.Text="正在检查环境";progressDetail.Text="检查现有文件、安装记录和可安装模块。";operationProgress.Style=ProgressBarStyle.Marquee;ShowPage(logHost,nLog);
+   EnvironmentReport report;
+   try{report=await Task.Run(()=>EnvironmentProbe.Inspect(job,WriteLog));}
+   catch(Exception ex){WriteLog(ex.ToString());report=new EnvironmentReport{Detail="环境检查未完成："+InstallerErrorText.Describe(ex)+"\r\n请查看运行日志，核对游戏目录及安装记录。"};}
+   busy=false;environment=report;
+   switchingVersion=true;
+   try{
+    if(report.Base!=EnvironmentReport.Available)opt.Checked=report.Base==EnvironmentReport.Installed;
+    if(report.Performance!=EnvironmentReport.Available)perf.Checked=report.Performance==EnvironmentReport.Installed;
+    if(report.Cache!=EnvironmentReport.Available)prebuild.Checked=false;
+    if(report.Bc7!=EnvironmentReport.Available)bc7.Checked=false;
+    if(report.Mode!=null&&vrsCodes.Contains(report.Mode))vrs.SelectedIndex=vrsCodes.IndexOf(report.Mode);
+    if(report.Fg!=EnvironmentReport.Available)fg.Checked=report.Fg==EnvironmentReport.Installed;
+   }finally{switchingVersion=false;}
+   ApplyVersionLabels();MarkEnvironment();SetControls(true);UpdateSummary();
+   status.Text="环境检查完成 · 已更新可安装功能";progressTitle.Text="环境检查完成";progressDetail.Text="已更新功能选择页。";operationProgress.Style=ProgressBarStyle.Continuous;operationProgress.Value=100;
+   ShowConfig(coreCard,nCore);
+   using(var dlg=new Form{Text="环境检查结果",StartPosition=FormStartPosition.CenterParent,Size=new Size(720,600),Font=Theme.Font(10),MinimizeBox=false,MaximizeBox=false}){
+    var detail=new TextBox{Multiline=true,ReadOnly=true,ScrollBars=ScrollBars.Vertical,Dock=DockStyle.Fill,Text=report.Summary(),WordWrap=true,BackColor=Color.White};
+    var ok=new Button{Text="确定",Dock=DockStyle.Bottom,Height=40,DialogResult=DialogResult.OK};dlg.Controls.Add(detail);dlg.Controls.Add(ok);dlg.AcceptButton=ok;dlg.ShowDialog(this);
+   }
+  }
+  void MarkEnvironment(){
+   if(environment==null)return;
+   SetCopy(optRow,environment.UiOnly?"通用功能兼容模式":"基础优化整合","状态："+EnvironmentReport.Label(environment.Base));
+   SetCopy(perfRow,"VaM.Performance","状态："+EnvironmentReport.Label(environment.Performance));
+   SetCopy(prebuildRow,SelectedVersion.IsLegacy?"保留现有核心文件":"预构建缓存","状态："+EnvironmentReport.Label(environment.Cache));
+   SetCopy(bc7Row,"BC7 缓存","状态："+EnvironmentReport.Label(environment.Bc7));
+   renderHint.Text="运行路线："+EnvironmentReport.Label(environment.Render)+" · VRS："+EnvironmentReport.Label(environment.Vrs)+" · 补帧："+EnvironmentReport.Label(environment.Fg);
   }
   void OpenDependencyCheck(){
    if(busy)return;
@@ -252,7 +288,7 @@ namespace VaMSuiteInstaller {
     SetCopy(coreHeading,VersionProfile.LegacyCompatibilityLabel,"Mono\u3001\u5706\u76d8\u3001\u72ec\u7acb\u5185\u5b58\u53ca\u53ef\u9009\u6a21\u5757");
     SetCopy(optRow,"03 \u72ec\u7acb\u517c\u5bb9\u5305","Mono / \u5706\u76d8 / \u516b\u9879\u5df2\u72ec\u7acb\u9a8c\u8bc1\u5185\u5b58\u6a21\u5757");
     SetCopy(perfRow,SelectedVersion.PerformanceCertified?"03 \u539f\u751f\u6027\u80fd\u5019\u9009":"03 \u539f\u751f\u6027\u80fd\u5019\u9009\uff08\u5f85\u5f00\u653e\uff09","Transform\u3001\u97f3\u9891\u3001\u8863\u7269\u4e0e\u5355\u901a\u9053\u6bdb\u53d14\u00d7\uff1b\u539f\u751f\u5019\u9009\u9700\u660e\u786e\u542f\u7528");
-    SetCopy(prebuildRow,"03 \u5168\u91cf\u9884\u6784\u5efa\u5c1a\u4e0d\u652f\u6301","\u65e7\u7248\u52a0\u8f7d\u961f\u5217\u4e0d\u540c\uff0c\u4e0d\u4f7f\u752813\u7248\u9884\u6784\u5efa");
+    SetCopy(prebuildRow,"\u4fdd\u7559\u73b0\u6709\u6838\u5fc3\u6587\u4ef6","\u4e0d\u66ff\u6362 Assembly-CSharp / Mono\uff1b\u4ec5\u542f\u7528\u517c\u5bb9\u6a21\u5757");
     SetCopy(bc7Row,SelectedVersion.Bc7Certified?"03 BC7 \u7f13\u5b58\u8f6c\u6362":"03 BC7 \u5019\u9009\uff08\u5f85\u5f00\u653e\uff09","\u53ea\u8f6c\u6362\u5f53\u524d03\u5185\u7f6e\u7f13\u5b58\uff0c\u53ef\u7cbe\u786e\u56de\u9000");
     renderHint.Text="03 VRS / OFXR \u5b89\u88c5\u56de\u9000\u5df2\u9a8c\u8bc1\uff0c\u771f\u5b9e\u5934\u663e\u672a\u5168\u9762\u9a8c\u6536";
     nHelp.Text="03兼容说明";nGuide.Text="13图文指南（非03）";nPerfGuide.Text="13性能图解（非03）";
@@ -273,7 +309,7 @@ namespace VaMSuiteInstaller {
     saved.Opt=opt.Checked;saved.Perf=perf.Checked;saved.Bc7=bc7.Checked;saved.Prebuild=prebuild.Checked;saved.Fg=fg.Checked;saved.Replace=replace.Checked;saved.Vrs=SelectedVrsCode;
     priorVersionIndex=gameVersion.SelectedIndex;var selected=SelectedVersion;
     saved=selected.IsLegacy?modules03:modules13;
-    opt.Checked=selected.OptimizationCertified&&saved.Opt;perf.Checked=selected.PerformanceCertified&&saved.Perf;bc7.Checked=selected.Bc7Certified&&saved.Bc7;prebuild.Checked=selected.PrebuildCertified&&saved.Prebuild;
+    opt.Checked=selected.OptimizationCertified&&saved.Opt;perf.Checked=selected.PerformanceCertified&&saved.Perf;bc7.Checked=selected.Bc7Certified&&saved.Bc7;prebuild.Checked=(selected.PrebuildCertified||selected.IsLegacy)&&saved.Prebuild;
     fg.Checked=selected.FgCertified&&saved.Fg&&profile.SelectedIndex!=3;replace.Checked=selected.RenderCertified&&saved.Replace;
     vrs.Items.Clear();vrsCodes.Clear();
     vrs.Items.Add("不安装 VRS");vrsCodes.Add("none");
@@ -301,18 +337,56 @@ namespace VaMSuiteInstaller {
   async void Start(bool checking,bool restoring){
    if(busy)return;
    if(!SelectedVersion.Certified&&(!checking||restoring))return;
+   if(!checking&&!restoring&&environment==null){CheckEnvironment();return;}
    if(String.IsNullOrWhiteSpace(root.Text)){ShowConfig(rootCard,nSetup);MessageBox.Show("请选择 VaM 根目录",Text);return;}
    var job=BuildJob(checking,restoring);
+   if(!restoring&&job.Optimize&&(job.UnknownPreserved03||job.UnknownPreserved13||job.UnknownMono)){
+    string msg="检测到游戏核心或 Mono 与已知版本不同。\n\n可使用通用功能兼容模式：保留现有 Assembly-CSharp 和 Mono，不需要原版备份。自动检查圆盘、键盘及相关功能所需接口；个别不兼容的功能将停用。此模式不安装补帧、VRS、GC 或原生性能补丁。\n\n是否继续使用通用功能兼容模式？";
+    if(MessageBox.Show(this,msg,"通用功能兼容模式",MessageBoxButtons.YesNo,MessageBoxIcon.Warning,MessageBoxDefaultButton.Button2)!=DialogResult.Yes)return;
+    job.UiOnly=true;job.PreserveCore=false;job.Render=false;job.Fg=false;job.NativeFg=false;job.Performance=false;job.Bc7=false;job.Prebuild=false;
+   }
+
+   if(!restoring&&!job.UiOnly&&job.Optimize&&job.GameVersion==VersionProfile.V03&&job.UnknownPreserved03){
+    {
+     if(MessageBox.Show(this,"\u68c0\u6d4b\u5230 03 \u6e38\u620f\u6838\u5fc3\u5df2\u4fee\u6539\u3002\u662f\u5426\u4f7f\u7528\u4fdd\u7559\u6838\u5fc3\u7684\u517c\u5bb9\u6a21\u5f0f\uff1f\n\u4ec5\u5b89\u88c5\u901a\u8fc7\u68c0\u67e5\u7684\u5185\u5b58\u6a21\u5757\uff0c\u4e0d\u4f1a\u66ff\u6362 Assembly-CSharp \u6216 Mono\uff0c\u4e0d\u5b89\u88c5\u5706\u76d8\u3001VRS\u3001FG \u6216\u539f\u751f\u6027\u80fd\u8865\u4e01\u3002","\u4fdd\u7559\u6838\u5fc3\u517c\u5bb9\u5b89\u88c5",MessageBoxButtons.YesNo,MessageBoxIcon.Warning,MessageBoxDefaultButton.Button2)!=DialogResult.Yes)return;
+     job.PreserveCore=true;prebuild.Checked=true;
+    }
+    job.Render=false;job.Fg=false;job.NativeFg=false;job.Performance=false;job.Bc7=false;job.Prebuild=false;
+   }
+   if(!restoring&&!job.UiOnly&&job.Optimize&&job.GameVersion==VersionProfile.V13&&job.UnknownPreserved13){
+    if(MessageBox.Show(this,"\u68c0\u6d4b\u5230 13 \u6e38\u620f\u6838\u5fc3\u5df2\u4fee\u6539\u3002\u662f\u5426\u4f7f\u7528\u4fdd\u7559\u6838\u5fc3\u7684\u517c\u5bb9\u6a21\u5f0f\uff1f\n\u4ec5\u5b89\u88c5\u901a\u8fc7\u68c0\u67e5\u7684\u5185\u5b58\u6a21\u5757\uff0c\u4e0d\u66ff\u6362 Assembly-CSharp \u6216 Mono\uff0c\u4e0d\u542f\u7528\u5706\u76d8\u3001VRS\u3001FG\u3001\u539f\u751f\u76ae\u80a4\u6216 GC \u4fee\u6539\u3002","\u4fdd\u7559\u6838\u5fc3\u517c\u5bb9\u5b89\u88c5",MessageBoxButtons.YesNo,MessageBoxIcon.Warning,MessageBoxDefaultButton.Button2)!=DialogResult.Yes)return;
+    job.PreserveCore=true;job.Render=false;job.Fg=false;job.NativeFg=false;job.Performance=false;job.Bc7=false;job.Prebuild=false;
+   }
+   if(!restoring&&job.PreserveCore&&job.Optimize){job.Performance=false;job.Prebuild=false;}
+
    if(!checking&&!restoring&&job.Render){try{routeHint.Text=RenderRoutePolicy.Inventory(root.Text);if(RenderRoutePolicy.HasRecord(root.Text)){if(MessageBox.Show(this,RenderRoutePolicy.AppendConfirmation(root.Text,job.Profile),"追加运行路线",MessageBoxButtons.YesNo,MessageBoxIcon.Question,MessageBoxDefaultButton.Button2)!=DialogResult.Yes)return;job.AddCompatibleRoute=true;job.Optimize=false;job.Performance=false;job.Bc7=false;job.Prebuild=false;}}catch(Exception ex){MessageBox.Show(this,InstallerErrorText.Describe(ex),"无法检查运行路线",MessageBoxButtons.OK,MessageBoxIcon.Warning);return;}}
    if(!checking&&!job.AddCompatibleRoute){var prompt=restoring?"恢复本套件的已记录事务？":"对所选 VaM 目录安装所选功能？请先退出游戏。";if(!restoring&&job.Render)prompt+=RenderRoutePolicy.Confirmation(job.Profile);if(!restoring&&replace.Checked&&SelectedVersion.RenderCertified)prompt+="\n\n已勾选备份并替换冲突的渲染文件。原有 VR 补丁可能暂时被替换，可通过恢复原文件还原。";if(SelectedVersion.IsLegacy&&!restoring)prompt+="\n\n03\u4e3a\u6709\u9650\u517c\u5bb9\u7248\uff1b\u65e7\u7248\u7f3a\u5c11\u540e\u7eed\u5b98\u65b9\u5b89\u5168\u4fee\u590d\u3002\u5b8c\u6574\u591a\u706f\u6bdb\u53d1\u3001\u76ae\u80a4\u539f\u751f\u52a0\u901f\u3001\u7b2c\u4e09\u65b9\u6bdb\u53d1\u548c\u5168\u91cf\u9884\u6784\u5efa\u672a\u5b89\u88c5\u3002";if(MessageBox.Show(this,prompt,Text,MessageBoxButtons.YesNo,restoring?MessageBoxIcon.Question:MessageBoxIcon.Warning,MessageBoxDefaultButton.Button2)!=DialogResult.Yes)return;}
+   if(!restoring&&!job.AddCompatibleRoute&&job.Optimize&&!job.PreserveCore&&!job.UiOnly){
+    try{
+     var recovery=CoreRecovery.Inspect(job.Root,job.GameVersion);
+     if(recovery!=null){
+      recovery.AutoLocate();
+      string details=String.Join("\n",recovery.Record.Entries.Select(x=>x.Relative).ToArray());
+      string action=checking?"\u6062\u590d\u540e\u7ee7\u7eed\u68c0\u67e5":"\u6062\u590d\u540e\u7ee7\u7eed\u5b89\u88c5";
+      string warning="\u68c0\u6d4b\u5230\u6e38\u620f\u6838\u5fc3\u6587\u4ef6\u88ab\u4fee\u6539\uff1a\n"+details+"\n\n\u66ff\u6362\u540e\uff0c\u4e4b\u524d\u7684\u6838\u5fc3\u4fee\u6539\u548c\u4f9d\u8d56\u5b83\u7684 UIAssist \u7b49\u63d2\u4ef6\u53ef\u80fd\u5931\u6548\u3002\u5b89\u88c5\u5668\u5c06\u5148\u5907\u4efd\u73b0\u6709\u6587\u4ef6\uff0c\u53ea\u66ff\u6362\u4e0a\u8ff0\u6587\u4ef6\uff0c\u4e0d\u4f1a\u5220\u9664\u63d2\u4ef6\u6216\u66f4\u6539\u573a\u666f\u3002\u4ee5\u540e\u70b9\u51fb\u201c\u6062\u590d\u539f\u6587\u4ef6\u201d\u53ef\u8fd8\u539f\u4e4b\u524d\u7684\u4fee\u6539\u7248\u3002";
+      if(!recovery.Complete){
+       if(MessageBox.Show(this,warning+"\n\n\u672a\u627e\u5230\u6240\u6709\u540c\u7248\u672c\u539f\u6587\u4ef6\u3002\u662f\u5426\u9009\u62e9\u4e00\u4e2a\u81ea\u5df1\u7684\u539f\u7248 VaM \u76ee\u5f55\u4f5c\u4e3a\u6062\u590d\u6765\u6e90\uff1f","\u6838\u5fc3\u6587\u4ef6\u4e0d\u5339\u914d",MessageBoxButtons.YesNo,MessageBoxIcon.Warning,MessageBoxDefaultButton.Button2)!=DialogResult.Yes)return;
+       using(var pick=new FolderBrowserDialog()){pick.Description="\u9009\u62e9\u540c\u7248\u672c\u539f\u7248 VaM \u76ee\u5f55";if(pick.ShowDialog(this)!=DialogResult.OK)return;recovery.Locate(pick.SelectedPath);}
+       if(!recovery.Complete){MessageBox.Show(this,"\u6240\u9009\u6587\u4ef6\u672a\u901a\u8fc7\u5bf9\u5e94\u7248\u672c\u7684\u539f\u7248\u6821\u9a8c\u3002\u8bf7\u4f7f\u7528\u5b98\u65b9\u66f4\u65b0\u5de5\u5177\u5728\u72ec\u7acb\u76ee\u5f55\u51c6\u5907\u5bf9\u5e94\u539f\u7248\uff0c\u672a\u4fee\u6539\u73b0\u6709\u6587\u4ef6\u3002",Text,MessageBoxButtons.OK,MessageBoxIcon.Warning);return;}
+      }
+      if(MessageBox.Show(this,warning+"\n\n\u539f\u7248\u6821\u9a8c\u5df2\u901a\u8fc7\u3002\u662f\u5426\u540c\u610f"+action+"\uff1f","\u786e\u8ba4\u6838\u5fc3\u6587\u4ef6\u6062\u590d",MessageBoxButtons.YesNo,MessageBoxIcon.Warning,MessageBoxDefaultButton.Button2)!=DialogResult.Yes)return;
+      job.Recovery=recovery;
+     }
+    }catch(Exception ex){MessageBox.Show(this,InstallerErrorText.Describe(ex),"\u6838\u5fc3\u6587\u4ef6\u68c0\u67e5\u672a\u5b8c\u6210",MessageBoxButtons.OK,MessageBoxIcon.Warning);return;}
+   }
    string operation=checking?"环境检查":restoring?"恢复":"安装";busy=true;log.Clear();progressState.Reset();workClock.Restart();progressTimer.Start();RenderProgress();SetControls(false);ShowPage(logHost,nLog);
-   try{await Task.Run(()=>job.Execute(WriteLog));progressTimer.Stop();workClock.Stop();progressState.Finish(true,operation);RenderProgress();MessageBox.Show(this,operation+"已完成！\n"+progressState.Detail,Text,MessageBoxButtons.OK,MessageBoxIcon.Information);}
+   try{await Task.Run(()=>job.Execute(WriteLog));progressTimer.Stop();workClock.Stop();progressState.Finish(true,operation);RenderProgress();string uiResult=job.UiOnly&&!restoring?"\n\n通用功能兼容检查通过。原有核心文件保持不变。实际VR交互需进入游戏确认。"+(job.UiHeadStatus=="false"?"\n部分功能未通过兼容检查，已停用；详见运行日志。":""):"";MessageBox.Show(this,operation+"已完成！\n"+progressState.Detail+uiResult,Text,MessageBoxButtons.OK,MessageBoxIcon.Information);}
    catch(Exception ex){WriteLog(ex.ToString());progressTimer.Stop();workClock.Stop();progressState.Finish(false,operation);RenderProgress();MessageBox.Show(this,InstallerErrorText.Describe(ex),operation+"未完成",MessageBoxButtons.OK,MessageBoxIcon.Warning);}
-   finally{progressTimer.Stop();workClock.Stop();busy=false;SetControls(true);routeHint.Text=RenderRoutePolicy.Inventory(root.Text);}
+   finally{progressTimer.Stop();workClock.Stop();busy=false;ResetEnvironment();SetControls(true);routeHint.Text=RenderRoutePolicy.Inventory(root.Text);}
   }
   Job BuildJob(bool checking,bool restoring){
    var selected=SelectedVersion;
-   return new Job{Root=root.Text,GameVersion=selected.GameVersion,Profile=new[]{"VDXR","PSP-SteamVR","PICOXR","SteamVR-OpenVR"}[profile.SelectedIndex],Vrs=SelectedVrsCode,Optimize=selected.OptimizationCertified&&opt.Checked,Performance=selected.PerformanceCertified&&perf.Checked&&opt.Checked,Render=selected.RenderCertified||!selected.Certified,Fg=selected.FgCertified&&fg.Checked&&profile.SelectedIndex!=3,NativeFg=NativeFgAvailable&&fg.Checked,Bc7=selected.Bc7Certified&&bc7.Checked,Prebuild=selected.PrebuildCertified&&prebuild.Checked,Replace=selected.RenderCertified&&replace.Checked,Check=checking,Restore=restoring};
+   return new Job{Root=root.Text,GameVersion=selected.GameVersion,Profile=new[]{"VDXR","PSP-SteamVR","PICOXR","SteamVR-OpenVR"}[profile.SelectedIndex],Vrs=SelectedVrsCode,Optimize=selected.OptimizationCertified&&opt.Checked&&(environment==null||environment.Base==EnvironmentReport.Available),Performance=selected.PerformanceCertified&&perf.Checked&&opt.Checked&&(environment==null||environment.Performance==EnvironmentReport.Available),Render=(selected.RenderCertified||!selected.Certified)&&(environment==null||environment.Render==EnvironmentReport.Available),Fg=selected.FgCertified&&fg.Checked&&profile.SelectedIndex!=3&&(environment==null||environment.Fg==EnvironmentReport.Available),NativeFg=NativeFgAvailable&&fg.Checked&&(environment==null||environment.Fg==EnvironmentReport.Available),Bc7=selected.Bc7Certified&&bc7.Checked&&(environment==null||environment.Bc7==EnvironmentReport.Available),Prebuild=selected.PrebuildCertified&&prebuild.Checked&&(environment==null||environment.Cache==EnvironmentReport.Available),PreserveCore=selected.IsLegacy&&opt.Checked&&prebuild.Checked&&(environment==null||environment.Cache==EnvironmentReport.Available),Replace=selected.RenderCertified&&replace.Checked,Check=checking,Restore=restoring};
   }
   void SetControls(bool enabled){
    var selected=SelectedVersion;
@@ -321,7 +395,17 @@ namespace VaMSuiteInstaller {
    profile.Enabled=installable;vrs.Enabled=render&&(selected.FixedVrsCertified||selected.DynamicVrsCertified);replace.Enabled=render;opt.Enabled=optimization;
    install.Enabled=installable&&(selected.RenderCertified||opt.Checked);restore.Enabled=installable;
    if(profile.SelectedIndex==3){SetCopy(fgRow,"Native68 \u8865\u5e27","13 / SteamVR-OpenVR / \u81ea\u52a8 VRS CE0");if(!NativeFgAvailable)fg.Checked=false;}else SetCopy(fgRow,"OFXR 2\u00d7 \u8865\u5e27","OpenXR");
-   fg.Enabled=render&&(NativeFgAvailable||(selected.FgCertified&&profile.SelectedIndex!=3));bc7.Enabled=full&&selected.Bc7Certified;prebuild.Enabled=full&&selected.PrebuildCertified;perf.Enabled=full&&selected.PerformanceCertified;
+   fg.Enabled=render&&(NativeFgAvailable||(selected.FgCertified&&profile.SelectedIndex!=3));bc7.Enabled=full&&selected.Bc7Certified;prebuild.Enabled=full&&(selected.PrebuildCertified||selected.IsLegacy);perf.Enabled=full&&selected.PerformanceCertified;
+   if(environment!=null){
+    opt.Enabled=optimization&&environment.Base==EnvironmentReport.Available;
+    perf.Enabled=full&&environment.Performance==EnvironmentReport.Available;
+    prebuild.Enabled=full&&environment.Cache==EnvironmentReport.Available;
+    bc7.Enabled=full&&environment.Bc7==EnvironmentReport.Available;
+    vrs.Enabled=render&&environment.Vrs==EnvironmentReport.Available;replace.Enabled=render&&!environment.UiOnly;
+    fg.Enabled=render&&environment.Fg==EnvironmentReport.Available;
+    MarkEnvironment();
+    install.Enabled=installable&&(environment.Base==EnvironmentReport.Available&&opt.Checked||environment.Render==EnvironmentReport.Available);
+   }
   }
   protected override bool ShowWithoutActivation{get{return preview||base.ShowWithoutActivation;}}
   public static void SavePreview(string output,bool helpPage,bool guidePage=false){

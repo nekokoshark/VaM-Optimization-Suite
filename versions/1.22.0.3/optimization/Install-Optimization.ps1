@@ -5,9 +5,10 @@ param(
     [ValidateSet('VDXR','PSP-SteamVR','PICOXR','SteamVR-OpenVR')][string]$Profile='PSP-SteamVR',
     [string]$PackageDir,
     [switch]$Offline,[switch]$BC7,[switch]$AllowExternalCache,
-    [switch]$SkipPerformance,[switch]$SkipPrebuild
+    [switch]$SkipPerformance,[switch]$SkipPrebuild,[switch]$PreserveCore
 )
 $ErrorActionPreference='Stop'
+if($PreserveCore){$SkipPerformance=$true;$SkipPrebuild=$true}
 if(!$PackageDir){$PackageDir=Join-Path $PSScriptRoot 'packages'}
 $version='1.22.0.3'
 $root=(Resolve-Path -LiteralPath $GameRoot).ProviderPath.TrimEnd('\','/')
@@ -50,9 +51,15 @@ $stateFile=GameFile 'VaMSuiteOptimization/state.json'
 $core=GameFile 'VaM_Data/Managed/Assembly-CSharp.dll'
 $coreBackup=GameFile 'VaMSuiteOptimization/core03.original.dll'
 $state=$null
+$monoPath=GameFile 'Mono/EmbedRuntime/mono.dll'
+$monoAccepted=@('3c4bdfdee7f942d4f04f02f919e7e57d4d3a1bf966e317cd821742f35b775eda','4829439127752424c4ee6d42c3e379337e125a470df51492ae2493455a336201')
 if(Test-Path -LiteralPath $stateFile -PathType Leaf){
     $state=Get-Content -LiteralPath $stateFile -Raw|ConvertFrom-Json
     if($state.gameVersion -ne $version -or $state.root -ne $root -or $state.status -notin @('installing','installed','restoring','restored')){throw 'Wrong or unknown 03 suite transaction.'}
+}
+if($state){
+    if($Action -eq 'Restore'){$PreserveCore=[bool]$state.preserveCore}
+    elseif($state.status -ne 'restored' -and [bool]$state.preserveCore -ne [bool]$PreserveCore){throw 'Restore the existing optimization transaction before changing core modes.'}
 }
 function RunPS([string]$script,[string[]]$argList){
     $power=Join-Path $env:windir 'System32\WindowsPowerShell\v1.0\powershell.exe'
@@ -60,12 +67,13 @@ function RunPS([string]$script,[string[]]$argList){
     if($LASTEXITCODE -ne 0){throw "Child transaction failed: $script ($LASTEXITCODE)"}
 }
 function Bootstrap([string]$op,[string]$zip){
-    $a=@('-GameRoot',$root,'-Action',$op);if($zip){$a+=@('-AccelerationZip',$zip)}
+    $a=@('-GameRoot',$root,'-Action',$op);if($zip){$a+=@('-AccelerationZip',$zip)};if($PreserveCore){$a+='-PreserveCore'}
     RunPS (Join-Path $PSScriptRoot 'Install-Bootstrap03.ps1') $a
 }
 function Mono([string]$op){RunPS (Join-Path $PSScriptRoot 'Install-Mono03.ps1') @('-GameRoot',$root,'-Action',$op)}
 function CheckCore {
     $actual=Sha $core
+    if($PreserveCore){if((Sha $monoPath) -notin $monoAccepted){throw 'Uncertified Mono in preserve mode; no files changed.'};RunPS (Join-Path $PSScriptRoot 'Test-Preserve03Core.ps1') @('-GameRoot',$root)|Out-Host;return $actual}
     if($actual -notin @($coreBase,$coreTarget)){throw 'Unknown 03 game core; leave it untouched.'}
     if($actual -eq $coreTarget){if(!$state -or !$state.coreAttempted){throw 'Untracked core bridge.'};RequireHash $coreBackup $coreBase}
     return $actual
@@ -86,7 +94,7 @@ function CheckFiles {
 }
 if($Action -eq 'Check'){
     $actual=CheckCore;CheckFiles
-    Bootstrap 'Check' '';Mono 'Check'
+    Bootstrap 'Check' '';if(!$PreserveCore){Mono 'Check'}
     foreach($p in $lock.sources.PSObject.Properties){RequireHash (Child $PSScriptRoot $p.Name) $p.Value}
     RequireHash (Child $PSScriptRoot $lock.memoryCompatibility.file) $lock.memoryCompatibility.sha256
     foreach($f in $availableExtensions){RequireHash (Child $PSScriptRoot $f.file) $f.sha256}
@@ -159,7 +167,7 @@ function RestoreCore {
 }
 if($Action -eq 'Restore'){
     if(!$state){throw 'No independent 03 transaction to restore.'}
-    $actual=CheckCore;CheckFiles
+    if($PreserveCore){$actual=Sha $core}else{$actual=CheckCore};CheckFiles
     if($state.status -eq 'restored'){Write-Output 'OPTIMIZATION03_RESTORE_PASS already-restored';exit 0}
     # A separately converted BC7 cache still needs the loader guard. Never remove it
     # until each exact owned conversion transaction has been restored.
@@ -182,27 +190,31 @@ if($Action -eq 'Restore'){
     if($state.coreAttempted){RestoreCore}
     if($state.monoAttempted){Mono 'Restore'}
     if($state.bootstrapAttempted){Bootstrap 'Restore' ''}
-    RequireHash $core $coreBase
+    if(!$PreserveCore){RequireHash $core $coreBase}else{Write-Output 'PRESERVE03_RESTORE: core and Mono not modified.'}
     $state.status='restored';SaveState
     Write-Output 'OPTIMIZATION03_RESTORE_PASS'
     exit 0
 }
 if($state -and $state.status -eq 'installed'){
-    $actual=CheckCore;CheckFiles;Bootstrap 'Check' '';Mono 'Check'
-    if($actual -ne $coreTarget){throw 'Installed core mismatch.'}
+    $actual=CheckCore;CheckFiles;Bootstrap 'Check' '';if(!$PreserveCore){Mono 'Check'}
+    if(!$PreserveCore -and $actual -ne $coreTarget){throw 'Installed core mismatch.'}
+    if($PreserveCore){RequireHash $core $state.coreBefore;RequireHash $monoPath $state.monoBefore}
     Write-Output 'OPTIMIZATION03_INSTALL_PASS already-installed';exit 0
 }
 if($state -and $state.status -ne 'restored'){throw 'Interrupted 03 transaction. Restore before retrying.'}
-RequireHash $core $coreBase
+$unknownPreserved=$false
+if($PreserveCore){$a=CheckCore;$unknownPreserved=$a -notin @($coreBase,$coreTarget);if($unknownPreserved -and $BC7){throw 'BC7 is not certified for unknown preserved cores; select memory-only compatibility.'}}else{RequireHash $core $coreBase}
 foreach($p in $lock.sources.PSObject.Properties){RequireHash (Child $PSScriptRoot $p.Name) $p.Value}
 $zip=LocalArchive $lock.acceleration
-$memorySrc=Child $PSScriptRoot $lock.memoryCompatibility.file
-RequireHash $memorySrc $lock.memoryCompatibility.sha256
+$memorySrc=Child $PSScriptRoot $lock.memoryCompatibility.file;$memoryHash=$lock.memoryCompatibility.sha256
+if($PreserveCore){$memorySrc=Child $PSScriptRoot $lock.preserveCore03.memoryFile;$memoryHash=$lock.preserveCore03.memorySha256}
+RequireHash $memorySrc $memoryHash
 $memoryCfg='BepInEx/config/aery.vam03.memorycandidate.cfg'
 $withMemory=!(Test-Path -LiteralPath (GameFile $memoryCfg))
 if(!$withMemory){Write-Output 'MEMORY03_SKIPPED: existing config retained; do not implicitly activate.'}
 $q3Ready=$false;$q3Profile=Join-Path $PSScriptRoot 'q3/q3-profile.json'
 $q3Payload=$lock.quest3Compatibility.file;$q3Hash=$lock.quest3Compatibility.sha256
+if($PreserveCore){$q3Payload=$lock.preserveCore03.file;$q3Hash=$lock.preserveCore03.sha256;RequireHash (Child $PSScriptRoot $q3Payload) $q3Hash}
 if(!$SkipPerformance -and $lock.quest3Compatibility.nativeControlsCandidate){
     $n=$lock.quest3Compatibility.nativeControlsCandidate;$nm=Get-Content -LiteralPath (Child $PSScriptRoot $n.manifest) -Raw|ConvertFrom-Json
     if($nm.version -ne $version -or $nm.sha256 -ne $n.sha256 -or $nm.basePortableSha256 -ne $lock.quest3Compatibility.sha256 -or $nm.apiRefsResolved -ne 22 -or $nm.policyFixtureCases -ne 9){throw 'Invalid 03 native control candidate contract.'}
@@ -215,10 +227,11 @@ if(Test-Path -LiteralPath $q3Profile){
         $q3Zip=LocalArchive $lock.quest3Data;$q3Ready=$true
     }
 }
+if($unknownPreserved){$q3Ready=$false;Write-Output 'PRESERVE03_UNKNOWN_CORE: memory modules only; radial UI, input bridge, patched GC and native performance not certified.'}
 if(!$q3Ready){Write-Output 'Q3_SKIPPED: portable ordinary radial UI runtime gate not confirmed.'}
 foreach($f in $selectedExtensions){RequireHash (Child $PSScriptRoot $f.file) $f.sha256}
 if(!$SkipPerformance -and $lock.localGeneratorRuntime){foreach($f in $lock.localGeneratorRuntime.files){RequireHash (Child $PSScriptRoot $f.file) $f.sha256}}
-$targetPaths=@('BepInEx/plugins/SteamVaM/SteamVaM.dll','BepInEx/plugins/PicoVaM/PicoVaM.dll')+@($selectedExtensions|ForEach-Object {$_.path})
+$targetPaths=@($selectedExtensions|ForEach-Object {$_.path});if(!$unknownPreserved){$targetPaths+=@('BepInEx/plugins/SteamVaM/SteamVaM.dll','BepInEx/plugins/PicoVaM/PicoVaM.dll')}
 $bcCache=$null
 if($BC7){
     if(Get-Process VaM,VaMSteamVR,VaMOpenXR -ErrorAction SilentlyContinue){throw 'Close all VaM processes before 03 BC7 conversion.'}
@@ -231,10 +244,10 @@ if($withMemory){$targetPaths+=@($lock.memoryCompatibility.path,$memoryCfg)}
 if($q3Ready){$targetPaths+=@($lock.quest3Compatibility.path,'BepInEx/plugins/Quest3TriggerUI/Quest3TriggerUI.HotLoader.dll');$targetPaths+=@($lock.quest3Data.files.path)}
 foreach($p in $targetPaths){if(Test-Path -LiteralPath (GameFile $p)){throw "Pre-existing candidate file $p; no overwrite."}}
 # Child check first ensures no foreign bootstrap/Mono state can be adopted.
-RequireHash (GameFile 'Mono/EmbedRuntime/mono.dll') '3c4bdfdee7f942d4f04f02f919e7e57d4d3a1bf966e317cd821742f35b775eda'
-RequireHash (GameFile 'VaM_Data/Managed/Mono.Cecil.dll') '5b7e868ccf7e720a6179c7373581f0f4046003798b2eaca020be9a6cafd6b607'
-Bootstrap 'Check' '';Mono 'Check'
-$state=[pscustomobject]@{schema=1;gameVersion=$version;root=$root;status='installing';profile=$Profile;bootstrapAttempted=$false;monoAttempted=$false;coreAttempted=$false;files=@()}
+if(!$PreserveCore){RequireHash $monoPath $monoAccepted[0]}
+if(!$PreserveCore){RequireHash (GameFile 'VaM_Data/Managed/Mono.Cecil.dll') '5b7e868ccf7e720a6179c7373581f0f4046003798b2eaca020be9a6cafd6b607'}else{if((Sha (GameFile 'VaM_Data/Managed/Mono.Cecil.dll')) -notin @('5b7e868ccf7e720a6179c7373581f0f4046003798b2eaca020be9a6cafd6b607','7ae470288fff4a402899c254d0a76cefef55877f5c54f96e83c797cc5bb6e2f6')){throw 'Preserve03 existing Cecil is not compatible; no changes.'}}
+Bootstrap 'Check' '';if(!$PreserveCore){Mono 'Check'}
+$state=[pscustomobject]@{schema=1;gameVersion=$version;root=$root;status='installing';profile=$Profile;bootstrapAttempted=$false;monoAttempted=$false;coreAttempted=$false;preserveCore=[bool]$PreserveCore;coreBefore=(Sha $core);monoBefore=(Sha $monoPath);files=@()}
 SaveState
 $build=GameFile ('VaMSuiteOptimization/build03-'+[Guid]::NewGuid().ToString('N'))
 New-Item -ItemType Directory -Path $build|Out-Null
@@ -272,6 +285,7 @@ try{
         }catch{Write-Warning ('03 local shader tools unavailable; both candidates remain off: '+$_.Exception.Message)}
     }
     $state.bootstrapAttempted=$true;SaveState;Bootstrap 'Install' $zip
+    if(!$PreserveCore){
     $state.monoAttempted=$true;SaveState;Mono 'Install'
     $localCore=Join-Path $build 'Assembly-CSharp.03.bridge.dll'
     RunPS (Child $PSScriptRoot $lock.core.builder) @('-OfficialAssembly',$core,'-OutputAssembly',$localCore,'-CecilPath',(GameFile 'BepInEx/core/Mono.Cecil.dll'))
@@ -282,18 +296,21 @@ try{
     $displaced=$localCore+'.displaced'
     [IO.File]::Replace($localCore,$core,$displaced);RequireHash $core $coreTarget
     Remove-Item -LiteralPath $displaced -Force
+    }else{RequireHash $core $state.coreBefore;RequireHash $monoPath $state.monoBefore;Write-Output 'PRESERVE_CORE03: Assembly-CSharp and Mono untouched; patched GC and native performance extensions skipped.'}
+    if(!$unknownPreserved){
     $inputs=Join-Path $build 'input'
     RunPS (Join-Path $PSScriptRoot 'Build-InputBridge.ps1') @('-GameRoot',$root,'-OutputDir',$inputs,'-Profile','Both')
     foreach($name in @('SteamVaM','PicoVaM')){
         $src=Join-Path $inputs ($name+'.dll');$digest=Sha $src;if(!$digest){throw "Missing input bridge $name"}
         AddTracked "BepInEx/plugins/$name/$name.dll" $src $digest
     }
+    }
     if($withMemory){
-        AddTracked $lock.memoryCompatibility.path $memorySrc $lock.memoryCompatibility.sha256
+        AddTracked $lock.memoryCompatibility.path $memorySrc $memoryHash
         $cfg=Join-Path $build 'memory.cfg'
         $memoryEnabled=if($lock.memoryCompatibility.defaultEnabled){'true'}else{'false'};[IO.File]::WriteAllLines($cfg,@('[Candidate]',('Enabled = '+$memoryEnabled),''),[Text.Encoding]::ASCII)
         AddTracked $memoryCfg $cfg (Sha $cfg) 'config'
-        Write-Output 'MEMORY03_RELEASE: eight independently verified modules; no experimental modules packaged.'
+        if($PreserveCore){Write-Output 'MEMORY03_PRESERVE: runtime contract controls module admission.'}else{Write-Output 'MEMORY03_RELEASE: eight independently verified modules; no experimental modules packaged.'}
     }
     foreach($f in $selectedExtensions){AddTracked $f.path (Child $PSScriptRoot $f.file) $f.sha256}
     if(!$SkipPerformance){
@@ -316,7 +333,7 @@ try{
         Write-Output 'Q3_03 ordinary radial candidate; VR and advanced controls not certified.'
     }
     $state.status='installed';SaveState
-    RequireHash $core $coreTarget;CheckFiles
+    if(!$PreserveCore){RequireHash $core $coreTarget}else{RequireHash $core $state.coreBefore;RequireHash $monoPath $state.monoBefore};CheckFiles
     Write-Output 'OPTIMIZATION03_INSTALL_PASS baselineCandidate=1'
 }catch{
     Write-Warning 'Install interrupted with a durable 03 transaction. Use Restore to recover only verified owned files.'

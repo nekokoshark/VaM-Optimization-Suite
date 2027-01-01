@@ -343,6 +343,52 @@
           "distribution": "adapted shared host with original bundle embedded; source and notice included; do not install independent VAR"
         }
       ]
+    },
+    "preserveCore13": {
+      "status": "isolated_runtime_six_modules_verified",
+      "payloadFiles": [
+        {
+          "file": "preserve13/preserve/Mono.Cecil.dll",
+          "sha256": "7ae470288fff4a402899c254d0a76cefef55877f5c54f96e83c797cc5bb6e2f6"
+        },
+        {
+          "file": "preserve13/preserve/PreserveTypeContract.dll",
+          "sha256": "9bd6c923c771365c0f1ee38177c2ee11bf28238a130b36525708538e64326f5a"
+        },
+        {
+          "file": "preserve13/preserve/Aery.VaM13.MemoryPreserveCandidate.dll",
+          "sha256": "9da16163c4e877c55afaacb40a5f1dec9724b1ed038fbaf5e2a17041f9028eb5"
+        }
+      ]
+    },
+    "uiOnlyCompatibility": {
+      "status": "isolated_03_13_custom_mono_runtime_and_head_flow_verified",
+      "files": [
+        {
+          "file": "ui-only/MonoExportContract.dll",
+          "sha256": "9a74576742968a31f0c4ea7c49d274bde4201d665533993ced2b4631473f140f"
+        },
+        {
+          "file": "ui-only/Mono.Cecil.dll",
+          "sha256": "7ae470288fff4a402899c254d0a76cefef55877f5c54f96e83c797cc5bb6e2f6"
+        },
+        {
+          "file": "ui-only/PreserveTypeContract.dll",
+          "sha256": "9bd6c923c771365c0f1ee38177c2ee11bf28238a130b36525708538e64326f5a"
+        },
+        {
+          "file": "ui-only/Quest3TriggerUI03.ui-only.dll",
+          "sha256": "c47812face3de79ad9e8dc71f810a376bed9f28ac01685b5cd355fc808753e25"
+        },
+        {
+          "file": "ui-only/Quest3TriggerUI13.ui-only.dll",
+          "sha256": "1719cbe6b2ce83d9e4d1eabd701dbf515e86220e923ca6d8b6489d4f1e1aed1e"
+        },
+        {
+          "file": "ui-only/UiOnly-source.zip",
+          "sha256": "44f028e71dadd9b4dc4c8e4dadd7c383e835c7a7cb34deb0a7b55df105d380fb"
+        }
+      ]
     }
   }
 }

@@ -99,6 +99,8 @@ def collect_version03(files,cache):
   if 'hairProduction' in opt:
    for h in opt['hairProduction']['files']:
     versioned_locked_file(optim_base,h['file'],h['sha256'],prefix+'optimization/',files)
+  for artifact in opt.get('preserveCore03',{}).get('payloadFiles',[]):
+   versioned_locked_file(optim_base,artifact['file'],artifact['sha256'],prefix+'optimization/',files)
   for artifact in opt.get('sourceArtifacts', []):
    versioned_locked_file(optim_base,artifact['file'],artifact['sha256'],prefix+'optimization/',files)
   for key in ('performanceCompatibility','bc7Compatibility'):
@@ -132,6 +134,10 @@ def main():
   compat=opt[key]; patch=ROOT/'optimization'/compat['file']
   if digest(patch)!=compat['sha256']:raise RuntimeError(key+' overlay checksum mismatch')
   files.append((patch,'scripts/optimization/'+compat['file']))
+ for artifact in opt.get('preserveCore13',{}).get('payloadFiles',[]):
+  versioned_locked_file(ROOT/'optimization',artifact['file'],artifact['sha256'],'scripts/optimization/',files)
+ for artifact in opt.get('uiOnlyCompatibility',{}).get('files',[]):
+  versioned_locked_file(ROOT/'optimization',artifact['file'],artifact['sha256'],'scripts/optimization/',files)
  for h in opt['hairProduction']['files']:
   p=ROOT/'optimization'/h['file']
   if digest(p)!=h['sha256']:raise RuntimeError('Hair production checksum mismatch: '+h['file'])
@@ -157,8 +163,8 @@ def main():
  if not csc.exists():raise RuntimeError('Microsoft .NET Framework C# compiler missing')
  worker=out/'VaMSuite.UpdateWorker.exe'
  subprocess.run([str(csc),'/nologo','/codepage:65001','/target:winexe','/platform:x64','/optimize+','/r:System.dll','/r:System.Windows.Forms.dll','/out:'+str(worker),str(HERE/'InstallerUpdateWorker.cs')],check=True)
- exe=out/'VaM-Optimization-Suite-Installer-v0.5.4.exe'
- opts=['/nologo','/codepage:65001','/target:winexe','/platform:x64','/optimize+','/r:System.dll','/r:System.Core.dll','/r:System.Drawing.dll','/r:System.Windows.Forms.dll','/r:System.IO.Compression.dll','/r:System.IO.Compression.FileSystem.dll','/r:System.Web.Extensions.dll','/resource:'+str(payload)+',VaMSuite.Payload.zip','/resource:'+str(worker)+',VaMSuite.UpdateWorker.exe','/out:'+str(exe),str(HERE/'Installer.cs'),str(HERE/'InstallerUi.cs'),str(HERE/'InstallerUpdater.cs'),str(HERE/'GuidePane.cs'),str(HERE/'InstallerErrorText.cs'),str(HERE/'InstallerProgressState.cs'),str(HERE/'RenderRoutePolicy.cs'),str(HERE/'DependencyCheck.cs')]
+ exe=out/'VaM-Optimization-Suite-Installer-v0.5.5.exe'
+ opts=['/nologo','/codepage:65001','/target:winexe','/platform:x64','/optimize+','/r:System.dll','/r:System.Core.dll','/r:System.Drawing.dll','/r:System.Windows.Forms.dll','/r:System.IO.Compression.dll','/r:System.IO.Compression.FileSystem.dll','/r:System.Web.Extensions.dll','/resource:'+str(payload)+',VaMSuite.Payload.zip','/resource:'+str(worker)+',VaMSuite.UpdateWorker.exe','/out:'+str(exe),str(HERE/'Installer.cs'),str(HERE/'InstallerUi.cs'),str(HERE/'InstallerUpdater.cs'),str(HERE/'GuidePane.cs'),str(HERE/'InstallerErrorText.cs'),str(HERE/'InstallerProgressState.cs'),str(HERE/'RenderRoutePolicy.cs'),str(HERE/'DependencyCheck.cs'),str(HERE/'CoreRecovery.cs'),str(HERE/'EnvironmentProbe.cs')]
  subprocess.run([str(csc)]+opts,check=True)
  report=out/'installer-self-test.txt'
  subprocess.run([str(exe),'--self-test',str(report)],check=True)

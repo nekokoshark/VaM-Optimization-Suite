@@ -2,7 +2,7 @@
 param(
     [Parameter(Mandatory=$true)][Alias('Root')][string]$GameRoot,
     [ValidateSet('Check','Install','Restore')][string]$Action='Check',
-    [string]$AccelerationZip
+    [string]$AccelerationZip,[switch]$PreserveCore
 )
 $ErrorActionPreference='Stop'
 $root=(Resolve-Path -LiteralPath $GameRoot).ProviderPath.TrimEnd('\')
@@ -24,7 +24,10 @@ function RequireHash([string]$p,[string]$expected){$s=Sha $p;if($s -ne $expected
 function HashBytes([byte[]]$bytes){$s=[Security.Cryptography.SHA256]::Create();try{[BitConverter]::ToString($s.ComputeHash($bytes)).Replace('-','').ToLowerInvariant()}finally{$s.Dispose()}}
 RequireHash (Join-Path $root 'VaM.exe') '9f5959a81214322c8246d4915308bceb06ad23f9675b20b9e88b39e028a93bfd'
 RequireHash (Join-Path $root 'UnityPlayer.dll') '29a6b8bc7f71da08556d4f8a35d257f90d09d0d83b9f28b7df5bef3b5efb534b'
-if($Action -eq 'Install'){RequireHash (Join-Path $root 'VaM_Data\Managed\Assembly-CSharp.dll') '6817470f0f82d668461fba2e58ce2a954ab5ae68f0f9da693330ab2cb50fe6bb'}
+if($Action -eq 'Install'){
+    if($PreserveCore){& (Join-Path $PSScriptRoot 'Test-Preserve03Core.ps1') -GameRoot $root}
+    else{RequireHash (Join-Path $root 'VaM_Data\Managed\Assembly-CSharp.dll') '6817470f0f82d668461fba2e58ce2a954ab5ae68f0f9da693330ab2cb50fe6bb'}
+}
 $cecil=Join-Path $root 'VaM_Data\Managed\Mono.Cecil.dll'
 $meta=Join-Path $root 'VaMOptimizationSuite\bootstrap03'
 $backup=Join-Path $meta 'Mono.Cecil.original.dll'
@@ -39,6 +42,15 @@ if($tracked){
 }
 $current=Sha $cecil
 if($current -notin @($baseCecil,$targetCecil)){throw 'Unknown managed Mono.Cecil. Will not overwrite.'}
+# Preserve mode can reuse a complete, exactly matching external loader without adopting ownership.
+if($PreserveCore -and !$tracked -and $current -eq $targetCecil){
+    $external=$true
+    foreach($n in $hashes.Keys){
+        $f=Join-Path $root $n
+        if(!(Test-Path -LiteralPath $f -PathType Leaf) -or (Sha $f) -ne $hashes[$n]){$external=$false;break}
+    }
+    if($external){Write-Output ('PRESERVE_BOOTSTRAP_EXTERNAL_'+$Action+'_PASS existing loader retained, no ownership taken');exit 0}
+}
 $present=0
 foreach($n in $hashes.Keys){
     $p=Join-Path $root $n

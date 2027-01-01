@@ -1,0 +1,12 @@
+{
+  "03": "c47812face3de79ad9e8dc71f810a376bed9f28ac01685b5cd355fc808753e25",
+  "13": "1719cbe6b2ce83d9e4d1eabd701dbf515e86220e923ca6d8b6489d4f1e1aed1e",
+  "hot": "0b116ab9c876998883e82d3e838d2993f29f8cd63e404f00bdb70e06c67e7e99",
+  "dictionaryZip": "d98de56d3879b97076b7c97aa03d19ce6a6e622b3d35e535362477013b12f1a2",
+  "dictionaries": {
+    "pinyin_dict.txt": "fdeda443ce9f21044d697455ba4b07e1b6a1b7d34b818c83b61fd052ea963eea",
+    "pinyin_fuzzy.txt": "2e3fe618e2bb371cfffaed65318fed5b9fd60ec2e42932cf076a9bfaf926680d",
+    "pinyin_initials.txt": "ecf0283578dc0ef98c532a5a04a82367cb41f213e40fc0b3fd90d1230d6ecc37",
+    "pinyin_syllables.txt": "4b16b34bce2c184ce09199edcdbc3c9c3b65fdc67833ba15ce29ef70774f4635"
+  }
+}

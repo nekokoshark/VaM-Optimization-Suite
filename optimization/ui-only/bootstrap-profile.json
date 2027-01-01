@@ -1,0 +1,26 @@
+{
+  "version": "1.22.0.3",
+  "status": "desktop_chainloader_verified",
+  "archiveSha256": "7cc671305d8dcdda069298b6f9456c3398150914ee4acd42de2213d2690d81a4",
+  "files": {
+    "winhttp.dll": "ef255435c75b1cd108b8a8b2418f7cb5706bc323f487c83dc732b4f91103d0c3",
+    "BepInEx/core/0Harmony.dll": "5f422df002042e72db8be2fbd55dd768dca0085ccf00f1c45a574d32c25ce3cf",
+    "BepInEx/core/0Harmony20.dll": "317bdadc0427e7654c2f7d4a68a8bdd525b4efc1c4b1ce4a76f46be08358c411",
+    "BepInEx/core/BepInEx.dll": "3df1208d575a2a7aca799417f496ce135c70da59ed78b597589f0c8191396859",
+    "BepInEx/core/BepInEx.Harmony.dll": "39c2b457a7d2ed91c5f892ab7571ccc99dcc2d7ee1094116457f1d2520080371",
+    "BepInEx/core/BepInEx.Preloader.dll": "d9d3cd18ae39897ebb3aa3cd9968824ea7d199a06abb9255a46f9e659139717c",
+    "BepInEx/core/HarmonyXInterop.dll": "edc7e2c5f0ec9f7d716089219ab717e8c4bc5536ca79c910b4bdd4a3f1570dc1",
+    "BepInEx/core/Mono.Cecil.dll": "7ae470288fff4a402899c254d0a76cefef55877f5c54f96e83c797cc5bb6e2f6",
+    "BepInEx/core/Mono.Cecil.Mdb.dll": "5896d1898f616701fff18f3b2c71e6b844d2390ef9f41e1c5fccce8cb27c698e",
+    "BepInEx/core/Mono.Cecil.Pdb.dll": "174db44a067f58561510af746f3caeb032037762c57a31c8d9ee32db25174984",
+    "BepInEx/core/Mono.Cecil.Rocks.dll": "54ac539fb5ddc8b44c0e9acd0fcb7324f89d1a072edf8ebc1b06dd691e3d3927",
+    "BepInEx/core/MonoMod.RuntimeDetour.dll": "0e28ad23204722c96311fee10f0975beafa0993593714b7f8e484156e84e1b75",
+    "BepInEx/core/MonoMod.Utils.dll": "5cc569dfaf20243a96e2cf2a5e6cfe3e0084e31a84d12a4482a80e7fbc4eddf4"
+  },
+  "cecilOriginal": "5b7e868ccf7e720a6179c7373581f0f4046003798b2eaca020be9a6cafd6b607",
+  "cecilTarget": "7ae470288fff4a402899c254d0a76cefef55877f5c54f96e83c797cc5bb6e2f6",
+  "actualDesktop": "Actual isolated 03 reached Chainloader complete, loaded HairCandidate, SteamVaM and PicoVaM; Asset Manager Ready.",
+  "securityValidation": "Original game core unchanged; all 16 Cecil member references exist. Runtime security-restriction behavior needs dedicated verification.",
+  "fixtureLifecycle": "Full check/install/duplicate-install/restore/duplicate-restore/reinstall/restore passed. Original exe/Unity/core/Cecil SHA and unrelated plugin file all preserved; 5 original license files and notice retained.",
+  "doorstopConfigSha256": "51db9442dd6f3e419fb5167d4ee20d45eeaa70b0086a0f9b97d71d08d6af1cbe"
+}
