@@ -1,9 +1,9 @@
 # VaM 1.22.0.13 — VRS + OFXR 渲染套件（预览版）
 
-独立于四项优化整合包。目标是统一 VDXR、PSP 的 SteamVR OpenXR、PICO XR 三种启动路由；每种路由生成一份不带 FG 与一份带 OFXR FG 的 BAT。不会修改全局 OpenXR runtime 或 PICO 固件，不会启动游戏来完成安装。SteamVR 的此处 FG 是 OpenComposite → SteamVR OpenXR → OFXR，不是原机另一条原生 SteamVR + Native68 路线。
+独立于四项优化整合包。目标是统一 VDXR、PSP 的 SteamVR OpenXR、PICO XR 三种启动路由；每种路由生成一份不带 FG 与一份带 OFXR FG 的 BAT。不会修改全局 OpenXR runtime 或 PICO 固件，不会启动游戏来完成安装。OpenXR 版 FG 是 OpenComposite → SteamVR OpenXR → OFXR。v0.5.3 另可安装独立的 13 版原生 SteamVR/OpenVR + 自动 VRS + Native68 路线，03 版暂不开放。
 
 ## v0.2.2：原生 SteamVR 纹理重建回退
-更新自定义 VRS 桥，原生 Native68 用户的尺寸切换修复详见 [源码差分与验证](patches/resize-sync/README.md)。Native68 本身仍不打包，三种 OpenXR 的 OFXR 路径不变。
+更新自定义 VRS 桥，原生 Native68 用户的尺寸切换修复详见 [源码差分与验证](patches/resize-sync/README.md)。Native68 本身现在作为可选的 13 版模块，附带对应源码、许可证与校验。三种 OpenXR 的 OFXR 路径不变。
 
 ## 安装（普通用户）
 1. 从本仓库取得 release 或检出仓库。安装和配置所需的官方 PC 串流软件、SteamVR（PSP 路线）及 NVIDIA GPU 驱动。VC++ x64 运行库请使用微软官方 https://aka.ms/vs/17/release/vc_redist.x64.exe ；与 VaM 一样不随仓库分发。
@@ -43,7 +43,7 @@
 - VRPerfKit_RSF.yml 保留原机自定义 VRS 设置：upscaling 关、fixedFoveated 开、VRS、inner/mid/outer 0.55/0.65/0.80、hiddenMask 关。当 -FixedOnly 时从官方发行取得固定 VRS，禁用额外 upscaling/hidden mask/hotkeys，保留适配配置其余字段。
 - OFXR V068 层从用户公开 [VaM-OFXR](https://github.com/nekokoshark/VaM-OFXR) 源码发行 v0.68.1-test.1 构建，设置 XRFG_SERIALIZE_NVAPI_VRS=ON、XRFG_BUILD_STANDALONE=OFF。原项目标准版该开关为 OFF，不能混用。新构建为兼容候选，SHA-256 与原机修改版不同，源包与许可随 release 提供。五个独立回归通过，不表示三头显会话实测成功。
 - 用 Build-OFXR.bat 可从固定源码包本机重新构建，需 Visual Studio 2022 C++ Desktop、Windows SDK（fxc）、CMake ≥3.24；原始核心/overlay/optical flow/device threading 和 cover policy 测试通过。编译版本/时间戳会影响 DLL 哈希；若自行重编，先在独立副本验证，不跳过固定版本校验。
-- 公开 repository 无游戏本体、个人场景、配置记录、fit.bin、眼动日志、原机 Native68 私有 DLL 或外部闭源驱动。OpenComposite、Valve、上游 VRPerfKit 从相应官方地址下载。自定义用户作品保留上游 MIT/依赖许可，OFXR 对应源码/许可发布为单独 release 资产。
+- 公开 repository 无游戏本体、个人场景、配置记录、fit.bin、眼动日志、外部闭源驱动或游戏本体（Native68 对应源码与许可证随独立可选包提供）。OpenComposite、Valve、上游 VRPerfKit 从相应官方地址下载。自定义用户作品保留上游 MIT/依赖许可，OFXR 对应源码/许可发布为单独 release 资产。
 - 依赖清单记录版本、HTTPS 地址、完整摘要；不会从不明下载站自动获取。
 
 ## 实际验收

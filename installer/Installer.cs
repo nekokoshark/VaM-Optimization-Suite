@@ -14,7 +14,7 @@ using System.Windows.Forms;
 
 namespace VaMSuiteInstaller {
  static class Program {
-  public const string Version = "0.5.2";
+  public const string Version = "0.5.3";
   [STAThread] static int Main(string[] args) {
    if(args.Length==2 && args[0]=="--self-test") {
     try { using(var w=Assembly.GetExecutingAssembly().GetManifestResourceStream("VaMSuite.UpdateWorker.exe")){if(w==null||w.Length==0)throw new InvalidDataException("Embedded update worker missing");} using(var p=new Payload()){p.Verify();foreach(string n in new[]{"radial-overview.png","radial-functions-1.png","radial-functions-2.png","radial-hair.png","keyboard.png","bindings.png","performance-loading.png","performance-cpu.png","performance-hair-lighting.png","performance-hair.png","performance-vr.png"})using(var img=p.ReadGuideImage(n)){if(img.Width<1000||img.Height<700)throw new InvalidDataException("Guide size");}File.WriteAllText(args[1],"PAYLOAD_SELF_TEST_PASS "+p.Count+" entries, all embedded hashes verified; GUIDE_IMAGES_PASS 11",Encoding.UTF8);} return 0; }
@@ -167,7 +167,7 @@ namespace VaMSuiteInstaller {
   }
  }
  sealed class Job {
-  public string Root,Profile,Vrs,GameVersion=VersionProfile.V13;public bool Optimize,Performance,Fg,Bc7,Replace,Restore,Check,Prebuild=true,Render=true;
+  public string Root,Profile,Vrs,GameVersion=VersionProfile.V13;public bool Optimize,Performance,Fg,Bc7,Replace,Restore,Check,Prebuild=true,Render=true,AddCompatibleRoute,NativeFg;
   public bool OpenVR {get{return Profile=="SteamVR-OpenVR";}}
   public static string Quote(string s) { // Windows command-line quoting
    var b=new StringBuilder("\"");int slash=0;
@@ -188,6 +188,8 @@ namespace VaMSuiteInstaller {
    version.RequireCertified(Root,Check,Restore,Optimize||Performance,Render,log);
    if(!Restore)version.RequireFeatures(Optimize,Performance,Bc7,Prebuild,Render,Vrs,Fg);
    if(Render&&OpenVR&&Fg)throw new InvalidOperationException("OFXR requires OpenXR");
+   if(!Restore&&NativeFg&&(!Render||!OpenVR||GameVersion!=VersionProfile.V13||Vrs!="auto"||Fg))throw new InvalidOperationException("Native68 requires 1.22.0.13 SteamVR/OpenVR and auto VRS");
+   if(Render&&!Check&&!Restore){bool existing=RenderRoutePolicy.HasRecord(Root);if(existing&&!AddCompatibleRoute)throw new InvalidOperationException("Existing Suite Render transaction; confirm compatible route append.");if(AddCompatibleRoute&&(!existing||Optimize||Performance||Bc7||Prebuild))throw new InvalidOperationException("RENDER_APPEND_CONFLICT: Existing render transaction or render-only append authorization missing.");}
    string baseDir=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"VaM-Optimization-Suite","Installer",Program.Version);
    if(version.CacheSubdirectory.Length!=0)baseDir=Path.Combine(baseDir,version.CacheSubdirectory);
    string optCache=Path.Combine(baseDir,"optimization-cache"),renderCache=Path.Combine(baseDir,"render-cache"),work=Path.Combine(baseDir,"work-"+Guid.NewGuid().ToString("N"));
@@ -208,9 +210,9 @@ namespace VaMSuiteInstaller {
     log("SUITE_STAGE finalize");log("Restore complete for the recorded suite transactions. Unrelated files retained.");return;
    }
    var b=new List<string>{"-VaMRoot",Root,"-CacheRoot",renderCache,"-OnlyProfile",Profile,"-RequireExplicitReplace"};
-   if(Check)b.Add("-Check");if(Vrs=="none")b.Add("-NoVRS");if(Vrs=="fixed")b.Add("-FixedOnly");if(!Fg)b.Add("-NoFG");if(Replace&&!Check)b.Add("-ReplaceExisting");
+   if(Check)b.Add("-Check");if(AddCompatibleRoute&&!Check&&!Restore)b.Add("-AddCompatibleRoute");if(Vrs=="none")b.Add("-NoVRS");if(Vrs=="fixed")b.Add("-FixedOnly");if(!Fg)b.Add("-NoFG");if(NativeFg)b.Add("-NativeFG");if(Replace&&!Check)b.Add("-ReplaceExisting");
    // Before modifying the core, surface render collisions that need consent.
-   if(Render&&!Check&&!Replace){log("SUITE_STAGE preflight");var plan=new List<string>(b);plan.Add("-PlanOnly");RunPS(render,plan,log);}
+   if(Render&&!Check&&(!Replace||AddCompatibleRoute||NativeFg)){log("SUITE_STAGE preflight");var plan=new List<string>(b);plan.Add("-PlanOnly");RunPS(render,plan,log);}
    if(!Check){log("SUITE_STAGE prerequisites");RunPS(Path.Combine(work,"Ensure-Prerequisites.ps1"),new[]{"-CacheRoot",renderCache},log);}
    if(Optimize){
     log("SUITE_STAGE optimization");var a=new List<string>{"-Action",Check?"Check":"Install","-GameRoot",Root,"-Profile",optProf,"-PackageDir",optCache};

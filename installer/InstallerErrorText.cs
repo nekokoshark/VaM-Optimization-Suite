@@ -51,6 +51,12 @@ namespace VaMSuiteInstaller {
    string t=Messages(ex);
    if(updating)return UpdateText(ex,t);
 
+   if(Has(t,"RENDER_APPEND_CONFLICT:")){
+    const string marker="RENDER_APPEND_CONFLICT:";int at=t.IndexOf(marker,StringComparison.OrdinalIgnoreCase);
+    string detail=at<0?"":t.Substring(at+marker.Length).Split(new[]{'\r','\n'},StringSplitOptions.None)[0].Trim();
+    if(detail.Length>240)detail=detail.Substring(0,240)+"…";
+    return Hint("新路线与当前游戏目录中已有路线的共享渲染文件、VRS 设置或备份记录不兼容。"+(detail.Length==0?"":"\r\n冲突信息："+detail),"本次追加未获准。请查看运行日志中的具体冲突，先尝试与已安装路线保持相同 VRS 设置；如果确实需要换用不同文件，请先恢复原来的安装记录后重新选择路线。不要直接覆盖或删除备份。");
+   }
    // A render plan-only conflict is intentionally raised before core installation.
    if(Has(t,"RENDER_CONFLICT:")){string files=RenderConflictFiles(t);return Hint("游戏目录已有与套件不同的渲染组件，安装器停止了本次渲染目标文件的替换。"+(files==null?"":"\r\n冲突文件："+files),"如果确定由本套件替换这些组件，勾选“备份并替换冲突的 VRS / OpenComposite 文件”后再安装。若需要保留原组件，请取消当前安装或选择适合的其他启动路线。冲突文件完整列表见运行日志。");}
    if(Has(t,"Restore version conflict","Wrong render transaction version","Wrong or missing 0.3 render transaction","Wrong or unknown 03 suite transaction","Invalid gameVersion in restore transaction"))return Hint("当前选择的游戏版本与已有安装记录不一致，或记录中的版本信息无效。","选择日志中安装记录对应的 1.22.0.3 或 1.22.0.13，再执行恢复。若记录损坏或无法识别，请保留备份和日志，不要继续覆盖。");

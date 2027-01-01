@@ -1,7 +1,7 @@
-﻿# 图形安装器（VaM 1.22.0.13 / 1.22.0.3）
+# 图形安装器（VaM 1.22.0.13 / 1.22.0.3）
 
 03 是有限兼容版，详细缺失/可选/默认关闭功能见 [03 功能兼容矩阵](../03-FEATURE-MATRIX.md)。旧版安装器启动时仍会自动检测稳定版本升级（只更新安装器，不自动改动游戏）。
-下载 [VaM-Optimization-Suite-Installer-v0.5.2.exe](https://github.com/nekokoshark/VaM-Optimization-Suite/releases/download/v0.5.2/VaM-Optimization-Suite-Installer-v0.5.2.exe)（约 163 MB），校验 [v0.5.2 Release](https://github.com/nekokoshark/VaM-Optimization-Suite/releases/tag/v0.5.2) 提供的 SHA-256；该页面同时列出完整功能依赖清单。Windows x64、.NET Framework 4.5+。这是未做代码签名的正式版，可从仓库中的 `Installer.cs` 与 `Build-Installer.py` 自行构建。不要关闭系统安全保护。
+下载 [VaM-Optimization-Suite-Installer-v0.5.3.exe](https://github.com/nekokoshark/VaM-Optimization-Suite/releases/download/v0.5.3/VaM-Optimization-Suite-Installer-v0.5.3.exe)（约 165 MB），校验 [v0.5.3 Release](https://github.com/nekokoshark/VaM-Optimization-Suite/releases/tag/v0.5.3) 提供的 SHA-256；该页面同时列出完整功能依赖清单。Windows x64、.NET Framework 4.5+。这是未做代码签名的正式版，可从仓库中的 `Installer.cs` 与 `Build-Installer.py` 自行构建。不要关闭系统安全保护。
 
 ## 新界面
 
@@ -14,9 +14,9 @@
 ## 使用
 1. 退出 VaM，打开 EXE，浏览选择包含 VaM.exe 和 VaM_Data 的游戏根目录并准确选择 **1.22.0.13 或 1.22.0.3**。
 2. 选择 VDXR/OpenXR、PSP SteamVR/OpenXR、PICO XR/OpenXR 或 SteamVR 原生 OpenVR。
-3. 13 版按需勾选基础优化（Load Acceleration + Memory + Quest3TriggerUI，包含关系必须作为一个原子组）、Performance（可选，依赖该基础组）、VRS（不安装 / 自动眼追或固定回退 / 仅固定）、OFXR 2× 补帧、可选耗时 BC7 转换。03 版仅开放兼容矩阵中已列明的模块，以其独立选项为准。原生 OpenVR 禁用 OFXR，不能把 Native68 当成 OFXR。
+3. 13 版按需勾选基础优化（Load Acceleration + Memory + Quest3TriggerUI，包含关系必须作为一个原子组）、Performance（可选，依赖该基础组）、VRS（不安装 / 自动眼追或固定回退 / 仅固定）、OFXR 2× 补帧、可选耗时 BC7 转换。03 版仅开放兼容矩阵中已列明的模块，以其独立选项为准。原生 OpenVR 不使用 OFXR。13 版选择自动 VRS 时可显式勾选 Native68，并保留不补帧入口；03 版、仅固定 VRS 或不安装 VRS 暂不开放。
 4. 点击“检查”可先进行只读预检；点击“开始安装”才写入目标，默认勾选备份并替换冲突的 VRS/OpenComposite 文件，原文件会校验并备份；如需保留原有 VR 补丁，可取消勾选，遇冲突则停止。失败弹窗显示中文原因和处理建议，详细技术内容保留在“运行日志”。安装中显示当前阶段、耗时；BC7 按实际候选文件数显示处理数量、百分比和预计剩余时间，百分比属于当前步骤而不是整个安装。运行时由用户在对应官方软件中选好，安装器不修改全局 runtime 设置。
-5. 安装后在选定游戏根目录出现 `VaM Suite (所选运行环境 - 所选功能).bat`（选择 OFXR 时还生成无 FG 的备用入口）。支持眼追的 SteamVR 路线还生成 `Calibrate-Suite-EyeVRS.bat`。直接双击这些 BAT 即可，不需再打开安装器。关闭 VaM 后，在安装器中选择同一根目录并点“恢复原文件”以按事务反向恢复；已有个人数据、校准和非套件文件不会被删除。13 版 Performance 运行后修改的配置会额外保存到原事务的 user-config-backups 中，再还原安装前的状态；备份位置见运行日志。原生 OpenVR 本地复制数据目录包含 Junction，保留以避免误删游戏数据。
+5. 选择游戏根目录后会自动识别 03/13 引擎、已有路线、主加载器、VRS 文件及部分已记录共用文件状态。已有路线时，选择另一个运行环境并确认追加；兼容性预检通过就只增加该路线，不重复安装基础优化或 BC7。若不同 VRS 模式或既有共享文件冲突，会停止并保留原路线。安装后在选定游戏根目录出现 `VaM Suite (所选运行环境 - 所选功能).bat`（选择 OFXR 或 Native68 时还保留无 FG 的备用入口）。支持眼追的 SteamVR 路线还生成 `Calibrate-Suite-EyeVRS.bat`。直接双击这些 BAT 即可，不需再打开安装器。若 Windows 明确要求管理员权限，新启动脚本自动发起一次正常 UAC 授权；取消则停止，不会关闭安全保护或循环提权。关闭 VaM 后，在安装器中选择同一根目录并点“恢复原文件”以按事务反向恢复；已有个人数据、校准和非套件文件不会被删除。13 版 Performance 运行后修改的配置会额外保存到原事务的 user-config-backups 中，再还原安装前的状态；备份位置见运行日志。原生 OpenVR 本地复制数据目录包含 Junction，保留以避免误删游戏数据。
 
 ## 内置与自动依赖
 EXE 内嵌三份锁定的上游优化发布 ZIP（Load r5、Performance r2、Quest3 词典白名单使用的原发行）、自定义 EyeVRS 参考、合法 OFXR VRS 同步构建、上游固定 VRS 发行、Valve OpenVR SDK loader 与两套脚本和输入桥源码；完整 SHA-256 索引在资源包内，提取前逐一校验。无游戏本体、个人场景或别人的 fit.bin。

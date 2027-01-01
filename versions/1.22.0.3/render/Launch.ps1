@@ -1,4 +1,4 @@
-param([Parameter(Mandatory=$true)][ValidateSet('VDXR','PSP-SteamVR','PICOXR','SteamVR-OpenVR')][string]$Profile,[string]$VaMRoot,[switch]$NoFG,[switch]$NoVRS,[switch]$Check,[switch]$Calibrate)
+﻿param([Parameter(Mandatory=$true)][ValidateSet('VDXR','PSP-SteamVR','PICOXR','SteamVR-OpenVR')][string]$Profile,[string]$VaMRoot,[switch]$NoFG,[switch]$NoVRS,[switch]$Check,[switch]$Calibrate,[switch]$ElevationRetry)
 $ErrorActionPreference='Stop'
 . (Join-Path $PSScriptRoot 'Render-Common.ps1')
 if(!$VaMRoot){$VaMRoot=(Resolve-Path (Join-Path $PSScriptRoot '..\..')).Path}
@@ -69,7 +69,60 @@ if($Profile -eq 'PICOXR' -and (Test-Path -LiteralPath (Join-Path $root 'BepInEx\
 $session=$null
 if($eye -eq 'EYE_CANDIDATE'){$session='/vam/pico/eye/'+[guid]::NewGuid().ToString('N');$e['VAM_EYEVRS']=$session}
 Write-Host "Launching $Profile; $eye; FG=$(!$NoFG). Check headset and fresh logs."
-$p=[Diagnostics.Process]::Start($psi)
+# Quoting follows Windows argv rules; the UAC restart runs the route script, not the game directly.
+function Quote-RouteArgument([string]$value){
+ $b=New-Object Text.StringBuilder
+ [void]$b.Append('"');$slashes=0
+ foreach($c in $value.ToCharArray()){
+  if($c -eq '\'){$slashes++;continue}
+  if($c -eq '"'){[void]$b.Append(('\'*($slashes*2+1)));[void]$b.Append($c)}
+  else{[void]$b.Append(('\'*$slashes));[void]$b.Append($c)}
+  $slashes=0
+ }
+ [void]$b.Append(('\'*($slashes*2)));[void]$b.Append('"');return $b.ToString()
+}
+function Find-Win32Error([Exception]$problem,[int]$code){
+ while($problem){
+  if($problem -is [ComponentModel.Win32Exception] -and $problem.NativeErrorCode -eq $code){return $problem}
+  $problem=$problem.InnerException
+ }
+ return $null
+}
+try{
+ $p=[Diagnostics.Process]::Start($psi)
+}catch{
+ $elevation=Find-Win32Error $_.Exception 740
+ if(!$elevation){throw}
+ Write-Host '启动失败（Windows 错误 740）：目标游戏要求管理员权限，当前启动器权限不足。' -ForegroundColor Yellow
+ Write-Host ("目标程序："+$psi.FileName)
+ Write-Host ("原始错误（Win32 740）："+$elevation.Message)
+ $identity=[Security.Principal.WindowsIdentity]::GetCurrent()
+ try{$principal=New-Object Security.Principal.WindowsPrincipal($identity);$alreadyAdmin=$principal.IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)}finally{$identity.Dispose()}
+ if($ElevationRetry -or $alreadyAdmin){
+  Write-Host '已尝试管理员权限或处于提升状态，不再重复请求。请检查游戏、SteamVR 和串流软件的权限是否一致。建议取消游戏 EXE 不必要的管理员兼容性选项，统一以普通权限运行。' -ForegroundColor Yellow
+  exit 740
+ }
+ Write-Host '正在通过 Windows 正常管理员确认窗口重新启动本路线；如不同意，请选择“否”。' -ForegroundColor Yellow
+ Write-Host '如果游戏提升后无法连接 SteamVR/串流软件，请退出它们，优先让所有软件统一使用普通权限。'
+ $routeArgs=@('-NoProfile','-ExecutionPolicy','RemoteSigned','-File',$PSCommandPath,'-Profile',$Profile,'-VaMRoot',$root,'-ElevationRetry')
+ if($NoFG){$routeArgs+='-NoFG'};if($NoVRS){$routeArgs+='-NoVRS'}
+ if($Check){$routeArgs+='-Check'};if($Calibrate){$routeArgs+='-Calibrate'}
+ $commandLine=($routeArgs|ForEach-Object {Quote-RouteArgument $_}) -join ' '
+ try{
+  $shell=Join-Path ([Environment]::GetFolderPath('System')) 'WindowsPowerShell\v1.0\powershell.exe'
+  $retry=Start-Process -FilePath $shell -ArgumentList $commandLine -Verb RunAs -Wait -PassThru
+  if(!$retry){throw 'Elevated route process was not returned.'}
+  exit $retry.ExitCode
+ }catch{
+  if(Find-Win32Error $_.Exception 1223){
+   Write-Host '你已取消 Windows 管理员确认，本次没有启动游戏。可调整为统一普通权限后重试。' -ForegroundColor Yellow
+   exit 1223
+  }
+  Write-Host ('无法完成管理员权限重新启动：'+$_.Exception.Message) -ForegroundColor Yellow
+  Write-Host '请检查 SteamVR、串流软件、游戏和启动器的权限是否一致，再重新尝试。'
+  exit 740
+ }
+}
 $seen=$false
 for($i=0;$i -lt 90;$i++){
  Start-Sleep -Seconds 1;$p.Refresh();if($p.HasExited){throw 'VaM exited before runtime confirmation'}
