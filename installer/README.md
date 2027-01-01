@@ -1,7 +1,7 @@
 # 图形安装器（VaM 1.22.0.13 / 1.22.0.3）
 
 03 是有限兼容版，详细缺失/可选/默认关闭功能见 [03 功能兼容矩阵](../03-FEATURE-MATRIX.md)。旧版安装器启动时仍会自动检测稳定版本升级（只更新安装器，不自动改动游戏）。
-下载 [VaM-Optimization-Suite-Installer-v0.5.3.exe](https://github.com/nekokoshark/VaM-Optimization-Suite/releases/download/v0.5.3/VaM-Optimization-Suite-Installer-v0.5.3.exe)（约 165 MB），校验 [v0.5.3 Release](https://github.com/nekokoshark/VaM-Optimization-Suite/releases/tag/v0.5.3) 提供的 SHA-256；该页面同时列出完整功能依赖清单。Windows x64、.NET Framework 4.5+。这是未做代码签名的正式版，可从仓库中的 `Installer.cs` 与 `Build-Installer.py` 自行构建。不要关闭系统安全保护。
+下载 [VaM-Optimization-Suite-Installer-v0.5.4.exe](https://github.com/nekokoshark/VaM-Optimization-Suite/releases/download/v0.5.4/VaM-Optimization-Suite-Installer-v0.5.4.exe)（约 165 MB），校验 [v0.5.4 Release](https://github.com/nekokoshark/VaM-Optimization-Suite/releases/tag/v0.5.4) 提供的 SHA-256；该页面同时列出完整功能依赖清单。Windows x64、.NET Framework 4.5+。这是未做代码签名的正式版，可从仓库中的 `Installer.cs` 与 `Build-Installer.py` 自行构建。不要关闭系统安全保护。
 
 ## 新界面
 
@@ -61,3 +61,5 @@ python .\installer\Build-Installer.py
 ## v0.4
 
 详见 [图文使用指南](USAGE-GUIDE.md) 与 [功能及依赖](../optimization/FEATURE-DEPENDENCIES.md)。选择 Performance 时安装最新毛发完整配套；保留清晰回滚。未选择 Performance 时维持既有核心与圆盘版本。
+
+**依赖检查（v0.5.4）：** 选择游戏目录和版本，点击右下角安装按钮下面的「依赖检查」。绿色表示已安装或已知版本匹配；黄色表示安装器可自动准备；红色表示须自行获取、版本不符或冲突；灰色表示待运行确认或不适用。每项说明对应功能与下一步操作，检查本身不下载、不修改游戏。脱衣功能需要合法安装并启用带 ACE 服装编辑器的 UIAssist（已验证示例：Patron 90、Patron 93；Free 81 不含 ACE），可另外核对 AtomCatalogue。

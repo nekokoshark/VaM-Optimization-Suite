@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Drawing;
 using System.Diagnostics;
 using System.Drawing.Drawing2D;
@@ -59,7 +59,7 @@ namespace VaMSuiteInstaller {
   protected override void OnPaint(PaintEventArgs e){base.OnPaint(e);e.Graphics.SmoothingMode=SmoothingMode.AntiAlias;using(var path=Theme.Round(new Rectangle(0,0,Width-1,Height-1),12))using(var pen=new Pen(Theme.Line))e.Graphics.DrawPath(pen,path);}
  }
  sealed class InstallerForm:Form{
-  TextBox root,log;ComboBox profile,vrs,gameVersion;CheckBox opt,perf,fg,bc7,replace,prebuild;RoseButton browse,install,check,restore;
+  TextBox root,log;ComboBox profile,vrs,gameVersion;CheckBox opt,perf,fg,bc7,replace,prebuild;RoseButton browse,install,check,restore,dependencyCheck;
   Label status,summary,sideStatus,versionHint,routeHint,renderHint,progressTitle,progressDetail,progressElapsed;ProgressBar operationProgress;
   readonly InstallerProgressState progressState=new InstallerProgressState();readonly Stopwatch workClock=new Stopwatch();readonly System.Windows.Forms.Timer progressTimer=new System.Windows.Forms.Timer{Interval=1000};readonly System.Windows.Forms.Timer routeTimer=new System.Windows.Forms.Timer{Interval=300};Panel content,configHost,logHost,helpHost,legacyHelpHost,coreHeading,optRow,perfRow,prebuildRow,bc7Row,fgRow;GuidePane guideHost;RoseCard rootCard,coreCard,renderCard;
   RoseButton nSetup,nCore,nRender,nHelp,nGuide,nPerfGuide,nLog;bool busy=false,preview=false,switchingVersion=false;
@@ -93,7 +93,7 @@ namespace VaMSuiteInstaller {
   }
   public InstallerForm(bool previewMode=false){
    preview=previewMode; Text="VaM Optimization Suite";Font=Theme.Font(10);StartPosition=FormStartPosition.CenterScreen;ClientSize=new Size(1080,770);MinimumSize=new Size(1000,690);AutoScaleMode=AutoScaleMode.Dpi;BackColor=Theme.Page;
-   var frame=Grid(3,1);Rows(frame,78,0,78);Controls.Add(frame);
+   var frame=Grid(3,1);Rows(frame,78,0,112);Controls.Add(frame);
    // Header
    var top=Grid(1,2);Cols(top,0,345);top.BackColor=Theme.White;top.Padding=new Padding(20,10,20,10);frame.Controls.Add(top,0,0);
    var brand=new Panel{Dock=DockStyle.Fill,BackColor=Theme.White,Margin=Padding.Empty};var icon=new VrMark{Location=new Point(0,4)};brand.Controls.Add(icon);
@@ -197,8 +197,13 @@ namespace VaMSuiteInstaller {
    // Footer
    var foot=Grid(1,2);Cols(foot,0,434);foot.BackColor=Theme.White;foot.Padding=new Padding(20,12,20,12);frame.Controls.Add(foot,0,2);
    var state=new Panel{Dock=DockStyle.Fill,Margin=Padding.Empty,BackColor=Theme.White};summary=FillLabel("",11,true);status=FillLabel("就绪 · 先选游戏根目录",9,false,Theme.Muted);summary.Dock=DockStyle.None;status.Dock=DockStyle.None;state.Controls.Add(summary);state.Controls.Add(status);state.Resize+=(a,b)=>{summary.SetBounds(0,3,state.Width,25);status.SetBounds(0,30,state.Width,20);};foot.Controls.Add(state,0,0);
-   var action=new FlowLayoutPanel{Dock=DockStyle.Fill,FlowDirection=FlowDirection.LeftToRight,WrapContents=false,Margin=Padding.Empty,Padding=new Padding(0,4,0,0)};
-   check=ButtonOf("环境检查",112);restore=ButtonOf("恢复原文件",122);install=ButtonOf("▶  开始安装",155,true);action.Controls.Add(check);action.Controls.Add(restore);action.Controls.Add(install);foot.Controls.Add(action,1,0);
+   var action=Grid(2,3);Rows(action,45,30);Cols(action,120,130,0);action.Padding=new Padding(0,4,4,0);
+   check=ButtonOf("环境检查",112);restore=ButtonOf("恢复原文件",122);install=ButtonOf("▶  开始安装",155,true);
+   foreach(var b in new[]{check,restore,install})b.Dock=DockStyle.Fill;
+   action.Controls.Add(check,0,0);action.Controls.Add(restore,1,0);action.Controls.Add(install,2,0);
+   dependencyCheck=new RoseButton(false){Text="依赖检查",AccessibleName="依赖检查",Height=28,Width=112,Font=Theme.Font(9,true),Margin=new Padding(0,4,0,0),Anchor=AnchorStyles.Right|AnchorStyles.Top};
+   action.Controls.Add(dependencyCheck,2,1);foot.Controls.Add(action,1,0);
+   dependencyCheck.Click+=(s,e)=>OpenDependencyCheck();
    nSetup.Click+=(s,e)=>ShowConfig(rootCard,nSetup);nCore.Click+=(s,e)=>ShowConfig(coreCard,nCore);nRender.Click+=(s,e)=>ShowConfig(renderCard,nRender);nHelp.Click+=(s,e)=>ShowPage(SelectedVersion.IsLegacy?legacyHelpHost:helpHost,nHelp);nGuide.Click+=(s,e)=>{if(!SelectedVersion.IsLegacy){ShowPage(guideHost,nGuide);guideHost.ShowSection(0);}};nPerfGuide.Click+=(s,e)=>{if(!SelectedVersion.IsLegacy){ShowPage(guideHost,nPerfGuide);guideHost.ShowSection(6);}};nLog.Click+=(s,e)=>ShowPage(logHost,nLog);
    gameVersion.SelectedIndexChanged+=(s,e)=>{brandSub.Text="OPTIMIZATION SUITE   /   "+SelectedVersion.GameVersion;SwitchVersion();};
    profile.SelectedIndexChanged+=(s,e)=>{if(switchingVersion)return;if(profile.SelectedIndex==3||priorProfileIndex==3)fg.Checked=false;priorProfileIndex=profile.SelectedIndex;SetControls(!busy);UpdateSummary();};
@@ -208,6 +213,13 @@ namespace VaMSuiteInstaller {
    FormClosing+=(s,e)=>{if(busy){e.Cancel=true;MessageBox.Show("安装或检查仍在运行，请等待完成。",Text);}};
    ShowConfig(rootCard,nSetup);SetControls(true);UpdateSummary();
    if(!preview)Shown+=(s,e)=>CheckForInstallerUpdate();
+  }
+  void OpenDependencyCheck(){
+   if(busy)return;
+   var dialog=new DependencyDialog(BuildJob(true,false));
+   // Existing offscreen preview mode is also used by the UI fixture; the production dialog stays modal.
+   if(preview){dialog.ShowInTaskbar=false;dialog.StartPosition=FormStartPosition.Manual;dialog.Location=new Point(-15000,-15000);dialog.FormClosed+=(a,b)=>dialog.Dispose();dialog.Show(this);return;}
+   using(dialog)dialog.ShowDialog(this);
   }
   async void CheckForInstallerUpdate(){
    UpdateRelease release;
@@ -305,7 +317,7 @@ namespace VaMSuiteInstaller {
   void SetControls(bool enabled){
    var selected=SelectedVersion;
    bool installable=enabled&&selected.Certified,optimization=enabled&&selected.OptimizationCertified,full=enabled&&selected.OptimizationCertified&&opt.Checked,render=enabled&&selected.RenderCertified;
-   foreach(Control c in new Control[]{root,browse,gameVersion,check})c.Enabled=enabled;
+   foreach(Control c in new Control[]{root,browse,gameVersion,check,dependencyCheck})c.Enabled=enabled;
    profile.Enabled=installable;vrs.Enabled=render&&(selected.FixedVrsCertified||selected.DynamicVrsCertified);replace.Enabled=render;opt.Enabled=optimization;
    install.Enabled=installable&&(selected.RenderCertified||opt.Checked);restore.Enabled=installable;
    if(profile.SelectedIndex==3){SetCopy(fgRow,"Native68 \u8865\u5e27","13 / SteamVR-OpenVR / \u81ea\u52a8 VRS CE0");if(!NativeFgAvailable)fg.Checked=false;}else SetCopy(fgRow,"OFXR 2\u00d7 \u8865\u5e27","OpenXR");

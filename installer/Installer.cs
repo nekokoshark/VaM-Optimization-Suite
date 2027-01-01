@@ -14,7 +14,7 @@ using System.Windows.Forms;
 
 namespace VaMSuiteInstaller {
  static class Program {
-  public const string Version = "0.5.3";
+  public const string Version = "0.5.4";
   [STAThread] static int Main(string[] args) {
    if(args.Length==2 && args[0]=="--self-test") {
     try { using(var w=Assembly.GetExecutingAssembly().GetManifestResourceStream("VaMSuite.UpdateWorker.exe")){if(w==null||w.Length==0)throw new InvalidDataException("Embedded update worker missing");} using(var p=new Payload()){p.Verify();foreach(string n in new[]{"radial-overview.png","radial-functions-1.png","radial-functions-2.png","radial-hair.png","keyboard.png","bindings.png","performance-loading.png","performance-cpu.png","performance-hair-lighting.png","performance-hair.png","performance-vr.png"})using(var img=p.ReadGuideImage(n)){if(img.Width<1000||img.Height<700)throw new InvalidDataException("Guide size");}File.WriteAllText(args[1],"PAYLOAD_SELF_TEST_PASS "+p.Count+" entries, all embedded hashes verified; GUIDE_IMAGES_PASS 11",Encoding.UTF8);} return 0; }
@@ -54,6 +54,17 @@ namespace VaMSuiteInstaller {
    if(zip.Entries.Count!=hashes.Count+1)throw new InvalidDataException("Unexpected payload entries");
    foreach(var kv in hashes){var entry=zip.GetEntry(kv.Key);if(entry==null)throw new InvalidDataException("Missing "+kv.Key);
     using(var s=entry.Open())using(var sha=SHA256.Create())if(Hex(sha.ComputeHash(s))!=kv.Value)throw new InvalidDataException("Checksum mismatch "+kv.Key);}
+  }
+  public string ReadVerifiedText(string path){
+   string expected;
+   if(!hashes.TryGetValue(path,out expected))throw new InvalidDataException("Dependency manifest missing: "+path);
+   var entry=zip.GetEntry(path);
+   if(entry==null||entry.Length<0||entry.Length>4*1024*1024)throw new InvalidDataException("Invalid dependency manifest: "+path);
+   using(var b=new MemoryStream()){
+    using(var input=entry.Open())input.CopyTo(b);
+    var bytes=b.ToArray();using(var sha=SHA256.Create())if(Hex(sha.ComputeHash(bytes))!=expected)throw new InvalidDataException("Dependency manifest checksum mismatch: "+path);
+    return Encoding.UTF8.GetString(bytes).TrimStart('\uFEFF');
+   }
   }
   public Bitmap ReadGuideImage(string name){
    if(Path.GetFileName(name)!=name || !name.EndsWith(".png",StringComparison.OrdinalIgnoreCase))throw new InvalidDataException("Invalid guide name");

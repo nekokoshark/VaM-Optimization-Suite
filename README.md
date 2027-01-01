@@ -1,11 +1,11 @@
 # VaM Optimization Suite · VaM 1.22.0.13 / 1.22.0.3
 
-**v0.5.3：同一个安装器支持 1.22.0.13（原有完整路径）与 1.22.0.3（有限兼容版）。03 缺失的性能优化、默认关闭的独立候选和验证边界见 [03 功能兼容矩阵](03-FEATURE-MATRIX.md)。03 旧版本缺少后续官方安全修复，优先使用新版。**
-Virt-A-Mate Windows x64 优化套件。**支持 VaM 1.22.0.13，另提供 1.22.0.3 有限兼容路径**，实际游戏文件哈希决定兼容性，不根据安装文件夹名。同一安装器内按版本选择优化与渲染功能；03 的可用范围以兼容矩阵为准。当前为 v0.5.3；各 VR 运行时组合、画质及性能收益仍需跨主机实测。
+**v0.5.4：同一个安装器支持 1.22.0.13（原有完整路径）与 1.22.0.3（有限兼容版）。03 缺失的性能优化、默认关闭的独立候选和验证边界见 [03 功能兼容矩阵](03-FEATURE-MATRIX.md)。03 旧版本缺少后续官方安全修复，优先使用新版。**
+Virt-A-Mate Windows x64 优化套件。**支持 VaM 1.22.0.13，另提供 1.22.0.3 有限兼容路径**，实际游戏文件哈希决定兼容性，不根据安装文件夹名。同一安装器内按版本选择优化与渲染功能；03 的可用范围以兼容矩阵为准。当前为 v0.5.4；各 VR 运行时组合、画质及性能收益仍需跨主机实测。
 
 ## 图形安装器（推荐）
 
-[直接下载 Windows EXE 安装器 v0.5.3](https://github.com/nekokoshark/VaM-Optimization-Suite/releases/download/v0.5.3/VaM-Optimization-Suite-Installer-v0.5.3.exe)（约 165 MB）。可自行选择游戏版本和游戏根目录、VDXR／PSP SteamVR OpenXR／PICO XR／原生 SteamVR OpenVR，以及基础整合、Performance、VRS、OFXR、Native68、BC7；自动处理依赖下载、校验和缓存。安装后在游戏根目录生成对应 BAT。详见 [安装器说明](installer/README.md)及 [v0.4 功能与依赖清单](optimization/FEATURE-DEPENDENCIES.md)。
+[直接下载 Windows EXE 安装器 v0.5.4](https://github.com/nekokoshark/VaM-Optimization-Suite/releases/download/v0.5.4/VaM-Optimization-Suite-Installer-v0.5.4.exe)（约 165 MB）。可自行选择游戏版本和游戏根目录、VDXR／PSP SteamVR OpenXR／PICO XR／原生 SteamVR OpenVR，以及基础整合、Performance、VRS、OFXR、Native68、BC7；自动处理依赖下载、校验和缓存。安装后在游戏根目录生成对应 BAT。详见 [安装器说明](installer/README.md)及 [v0.4 功能与依赖清单](optimization/FEATURE-DEPENDENCIES.md)。
 
 默认勾选备份并替换冲突渲染文件；先备份再覆盖并可恢复，用户可主动取消勾选。安装失败时弹出中文原因与处理建议，完整技术信息仍在运行日志。安装进度面板显示实际步骤、耗时与 BC7 候选文件完成数和估计剩余时间；恢复时对正常修改的 Performance 配置额外备份，再还原安装前状态。同一游戏目录可追加兼容的运行路线，生成各自 BAT；如果共享 VRS 模式、文件或已有备份不匹配，会在写入前停止。追加不会重复安装基础优化或重建 BC7。
 
@@ -33,7 +33,7 @@ Virt-A-Mate Windows x64 优化套件。**支持 VaM 1.22.0.13，另提供 1.22.0
 | PSP SteamVR OpenXR | VaM Suite (PSP-SteamVR - VRS).bat | VaM Suite (PSP-SteamVR - VRS + OFXR).bat |
 | PICO XR | VaM Suite (PICOXR - VRS).bat | VaM Suite (PICOXR - VRS + OFXR).bat |
 
-检测 PICO 双眼数据和本机校准：现场 SteamVR 路线可尝试自动启用已有 tracker，无实时眼追、无校准或 tracker 失败则固定 VRS。VDXR/PICO XR 直接 OpenXR 的动态眼追适配尚未验证，本版本安全选择固定 VRS，而不是强行启动 SteamVR。**OFXR 新开关 NVAPI VRS 同步 ON** 源码构建并通过目标回归测试；与 Native68 原生补帧独立。v0.5.3 另支持 13 版原生 SteamVR/OpenVR + 自动 VRS 的 Native68（可选，保留无补帧 BAT），03 版不开放，不覆盖其他 OpenXR 路线。已有本机高分辨率验证记录；新安装器通过隔离安装及启动静态检查，尚未面向其他头显复验。独立安装时没有 BepInEx 仍可安装渲染，输入桥可先装优化模块。GPU 必须具备对应 NVAPI/OFXR 能力。
+检测 PICO 双眼数据和本机校准：现场 SteamVR 路线可尝试自动启用已有 tracker，无实时眼追、无校准或 tracker 失败则固定 VRS。VDXR/PICO XR 直接 OpenXR 的动态眼追适配尚未验证，本版本安全选择固定 VRS，而不是强行启动 SteamVR。**OFXR 新开关 NVAPI VRS 同步 ON** 源码构建并通过目标回归测试；与 Native68 原生补帧独立。v0.5.4 另支持 13 版原生 SteamVR/OpenVR + 自动 VRS 的 Native68（可选，保留无补帧 BAT），03 版不开放，不覆盖其他 OpenXR 路线。已有本机高分辨率验证记录；新安装器通过隔离安装及启动静态检查，尚未面向其他头显复验。独立安装时没有 BepInEx 仍可安装渲染，输入桥可先装优化模块。GPU 必须具备对应 NVAPI/OFXR 能力。
 
 详见 [渲染安装与实测要求](render/README.md)。
 
@@ -66,3 +66,5 @@ Virt-A-Mate Windows x64 优化套件。**支持 VaM 1.22.0.13，另提供 1.22.0
 - 内置自研按灯光特征自动选择的毛发近似补光与高分辨率多灯融合、OnePassHair 与 HairMagic 两种可选互斥模式。默认自研 A9；保留 4× AA，不启用紧凑 MRS。
 
 - [性能优化原理与实测收益](installer/PERFORMANCE-GUIDE.md)，含五页因果图和测试边界。
+
+**依赖检查（v0.5.4）：** 选择游戏目录和版本，点击右下角安装按钮下面的「依赖检查」。绿色表示已安装或已知版本匹配；黄色表示安装器可自动准备；红色表示须自行获取、版本不符或冲突；灰色表示待运行确认或不适用。每项说明对应功能与下一步操作，检查本身不下载、不修改游戏。脱衣功能需要合法安装并启用带 ACE 服装编辑器的 UIAssist（已验证示例：Patron 90、Patron 93；Free 81 不含 ACE），可另外核对 AtomCatalogue。
