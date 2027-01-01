@@ -1,7 +1,7 @@
 ﻿# 图形安装器（VaM 1.22.0.13 / 1.22.0.3）
 
 03 是有限兼容版，详细缺失/可选/默认关闭功能见 [03 功能兼容矩阵](../03-FEATURE-MATRIX.md)。旧版安装器启动时仍会自动检测稳定版本升级（只更新安装器，不自动改动游戏）。
-下载 [VaM-Optimization-Suite-Installer-v0.5.exe](https://github.com/nekokoshark/VaM-Optimization-Suite/releases/download/v0.5/VaM-Optimization-Suite-Installer-v0.5.exe)（约 163 MB），校验 [v0.5 Release](https://github.com/nekokoshark/VaM-Optimization-Suite/releases/tag/v0.5) 提供的 SHA-256；该页面同时列出完整功能依赖清单。Windows x64、.NET Framework 4.5+。这是未做代码签名的正式版，可从仓库中的 `Installer.cs` 与 `Build-Installer.py` 自行构建。不要关闭系统安全保护。
+下载 [VaM-Optimization-Suite-Installer-v0.5.1.exe](https://github.com/nekokoshark/VaM-Optimization-Suite/releases/download/v0.5.1/VaM-Optimization-Suite-Installer-v0.5.1.exe)（约 163 MB），校验 [v0.5.1 Release](https://github.com/nekokoshark/VaM-Optimization-Suite/releases/tag/v0.5.1) 提供的 SHA-256；该页面同时列出完整功能依赖清单。Windows x64、.NET Framework 4.5+。这是未做代码签名的正式版，可从仓库中的 `Installer.cs` 与 `Build-Installer.py` 自行构建。不要关闭系统安全保护。
 
 ## 新界面
 
@@ -14,8 +14,8 @@
 ## 使用
 1. 退出 VaM，打开 EXE，浏览选择包含 VaM.exe 和 VaM_Data 的游戏根目录并准确选择 **1.22.0.13 或 1.22.0.3**。
 2. 选择 VDXR/OpenXR、PSP SteamVR/OpenXR、PICO XR/OpenXR 或 SteamVR 原生 OpenVR。
-3. 按需勾选基础优化（Load Acceleration + Memory + Quest3TriggerUI，包含关系必须作为一个原子组）、Performance（可选，依赖该基础组）、VRS（不安装 / 自动眼追或固定回退 / 仅固定）、OFXR 2× 补帧、可选耗时 BC7 转换。原生 OpenVR 禁用 OFXR，不能把 Native68 当成 OFXR。
-4. 点击“检查”可先进行只读预检；点击“开始安装”才写入目标，遇到冲突默认保留现有文件；确认后可勾选备份并替换已识别的 VRS/OpenComposite 文件。运行时由用户在对应官方软件中选好，安装器不修改全局 runtime 设置。
+3. 13 版按需勾选基础优化（Load Acceleration + Memory + Quest3TriggerUI，包含关系必须作为一个原子组）、Performance（可选，依赖该基础组）、VRS（不安装 / 自动眼追或固定回退 / 仅固定）、OFXR 2× 补帧、可选耗时 BC7 转换。03 版仅开放兼容矩阵中已列明的模块，以其独立选项为准。原生 OpenVR 禁用 OFXR，不能把 Native68 当成 OFXR。
+4. 点击“检查”可先进行只读预检；点击“开始安装”才写入目标，默认勾选备份并替换冲突的 VRS/OpenComposite 文件，原文件会校验并备份；如需保留原有 VR 补丁，可取消勾选，遇冲突则停止。失败弹窗显示中文原因和处理建议，详细技术内容保留在“运行日志”。运行时由用户在对应官方软件中选好，安装器不修改全局 runtime 设置。
 5. 安装后在选定游戏根目录出现 `VaM Suite (所选运行环境 - 所选功能).bat`（选择 OFXR 时还生成无 FG 的备用入口）。支持眼追的 SteamVR 路线还生成 `Calibrate-Suite-EyeVRS.bat`。直接双击这些 BAT 即可，不需再打开安装器。关闭 VaM 后，在安装器中选择同一根目录并点“恢复原文件”以按事务反向恢复；已有个人数据、校准和非套件文件不会被删除。原生 OpenVR 本地复制数据目录包含 Junction，保留以避免误删游戏数据。
 
 ## 内置与自动依赖

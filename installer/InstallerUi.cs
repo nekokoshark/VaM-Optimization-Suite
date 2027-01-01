@@ -63,8 +63,8 @@ namespace VaMSuiteInstaller {
   RoseButton nSetup,nCore,nRender,nHelp,nGuide,nPerfGuide,nLog;bool busy=false,preview=false,switchingVersion=false;
   int priorVersionIndex=0;
   sealed class ModuleSelection {public bool Opt,Perf,Bc7,Prebuild,Fg,Replace;public string Vrs;}
-  readonly ModuleSelection modules13=new ModuleSelection{Opt=true,Perf=true,Prebuild=true,Fg=true,Vrs="auto"};
-  readonly ModuleSelection modules03=new ModuleSelection{Opt=true,Vrs="none"};
+  readonly ModuleSelection modules13=new ModuleSelection{Opt=true,Perf=true,Prebuild=true,Fg=true,Replace=true,Vrs="auto"};
+  readonly ModuleSelection modules03=new ModuleSelection{Opt=true,Replace=true,Vrs="none"};
   readonly System.Collections.Generic.List<string> vrsCodes=new System.Collections.Generic.List<string>{"none","auto","fixed"};
   static Label LabelOf(string t,float size=10,bool bold=false,Color? c=null){return new Label{Text=t,Font=Theme.Font(size,bold),ForeColor=c??Theme.Text,BackColor=Color.Transparent,AutoSize=true,Margin=new Padding(0),TextAlign=ContentAlignment.MiddleLeft};}
   static Label FillLabel(string t,float size=9,bool bold=false,Color? c=null){var l=LabelOf(t,size,bold,c);l.AutoSize=false;l.Dock=DockStyle.Fill;l.TextAlign=ContentAlignment.MiddleLeft;return l;}
@@ -126,7 +126,7 @@ namespace VaMSuiteInstaller {
    var vr=Grid(2,1);Rows(vr,24,0);vr.Controls.Add(FillLabel("VRS  注视点渲染",10,true),0,0);vrs=Combo("不安装 VRS","自动眼追 / 固定 VRS 回退","仅固定 VRS");vrs.SelectedIndex=1;vr.Controls.Add(vrs,0,1);rendering.Controls.Add(vr,0,1);
    fg=new RoseToggle("OFXR 2× 补帧",true);rendering.Controls.Add(Row("OFXR 2× 补帧","OpenXR，原生 OpenVR 不可用",fg),0,2);
    renderHint=FillLabel("直连眼追未验证时自动使用固定 VRS",8.5f,false,Theme.Deep);rendering.Controls.Add(renderHint,0,3);renderCard.Controls.Add(rendering);
-   var safety=new RoseCard{Dock=DockStyle.Fill,Margin=new Padding(0,0,0,12)};replace=new RoseToggle("备份并替换冲突渲染组件",false);safety.Controls.Add(Row("备份并替换冲突的 VRS / OpenComposite 文件","默认保留已安装的文件；仅在明确开启时备份并替换冲突项。",replace));cfg.Controls.Add(safety,0,3);
+   var safety=new RoseCard{Dock=DockStyle.Fill,Margin=new Padding(0,0,0,12)};replace=new RoseToggle("备份并替换冲突渲染组件",true);safety.Controls.Add(Row("备份并替换冲突的 VRS / OpenComposite 文件","默认开启：先备份再替换冲突文件；取消勾选可保留原文件。",replace));cfg.Controls.Add(safety,0,3);
    cfg.Controls.Add(FillLabel("✓  所需组件自动检测并 SHA-256 校验     ·     安装后生成所选 BAT     ·     不同 VR 环境需实机验收",9,false,Theme.Muted),0,4);
    // Independent human-readable help page, scrollable and offline.
    helpHost=new Panel{Dock=DockStyle.Fill,BackColor=Theme.Page,Visible=false};content.Controls.Add(helpHost);
@@ -173,7 +173,7 @@ namespace VaMSuiteInstaller {
     "在真实渲染帧之间生成补充画面，目标是改善显示连贯性；不等于游戏 CPU/物理频率翻倍，也可能有运动伪影。",
     "使用开启 VRS 同步的 V068 兼容候选，支持选择 OpenXR 启动路线；原生 OpenVR 不安装 OFXR，避免与其它补帧方案叠加。真实头显组合仍需要验收。"
    },"原项目：github.com/nekokoshark/VaM-OFXR");
-   HelpSection(help,"安装与恢复","VaM 1.22.0.13 / 1.22.0.3（有限兼容）",new[]{"安装器自动校验内置与官方依赖，创建对应游戏根目录 BAT，不修改全局 OpenXR 运行时设置。若遇文件冲突，默认停止或由用户选择备份替换；恢复按事务哈希执行。","启动时自动检查 GitHub 正式版本；确认后下载并校验 SHA-256，只覆盖安装器并重启，不自动修改游戏。"},"版本 0.5");
+   HelpSection(help,"安装与恢复","VaM 1.22.0.13 / 1.22.0.3（有限兼容）",new[]{"安装器自动校验内置与官方依赖，创建对应游戏根目录 BAT，不修改全局 OpenXR 运行时设置。默认先备份再替换冲突渲染文件，取消勾选则遇冲突停止；恢复按事务哈希执行。","启动时自动检查 GitHub 正式版本；确认后下载并校验 SHA-256，只覆盖安装器并重启，不自动修改游戏。"},"版本 "+Program.Version);
    HelpSection(help,"v0.4 毛发优化与依赖","默认自研 A9；两种作者模式可选",new[]{"Sally.OnePassHair.4（CC0）：对应头发 → OnePassHair；随安装器内置。","DreamVAM HairMagic 2（CC BY-SA）：对应头发 → HairMagic；内置适配宿主、作者原资源及源码署名，无需再装独立 VAR。","未内置的功能扩展：Embody 对应第一人称；UI Assist/ACE 对应服装编辑；LightLinker 对应灯光；DiviningRod 对应男性对齐；GoingGoingGone 对应男性透明。按需合法取得对应插件。"},"完整功能与依赖清单见 optimization/FEATURE-DEPENDENCIES.md");
    resizeHelp();
    legacyHelpHost=new Panel{Dock=DockStyle.Fill,BackColor=Theme.Page,Visible=false};content.Controls.Add(legacyHelpHost);
@@ -209,7 +209,7 @@ namespace VaMSuiteInstaller {
   async void CheckForInstallerUpdate(){
    UpdateRelease release;
    try{release=await Task.Run(()=>InstallerUpdater.Check());}
-   catch(Exception ex){if(!IsDisposed)WriteLog("更新检查未完成："+ex.Message);return;}
+   catch(Exception ex){if(!IsDisposed){WriteLog("更新检查未完成："+InstallerErrorText.DescribeUpdate(ex));WriteLog(ex.ToString());}return;}
    if(release==null)return;
    while(!IsDisposed&&(busy||Form.ActiveForm!=this))await Task.Delay(500);
    if(IsDisposed||Disposing)return;
@@ -219,7 +219,7 @@ namespace VaMSuiteInstaller {
     var progress=new Progress<long>(n=>{if(!IsDisposed)status.Text="下载新版安装器："+(n/1048576.0).ToString("0.0")+" / "+(release.Size/1048576.0).ToString("0.0")+" MiB";});
     await Task.Run(()=>InstallerUpdater.StageAndHandoff(release,n=>((IProgress<long>)progress).Report(n)));
     busy=false;Close();
-   }catch(Exception ex){busy=false;SetControls(true);sideStatus.Text="v"+Program.Version+"  ·  本地安装";status.Text="更新失败 · 原安装器保留";WriteLog(ex.ToString());MessageBox.Show(this,ex.Message,"安装器更新",MessageBoxButtons.OK,MessageBoxIcon.Warning);}
+   }catch(Exception ex){busy=false;SetControls(true);sideStatus.Text="v"+Program.Version+"  ·  本地安装";status.Text="更新失败 · 原安装器保留";WriteLog(ex.ToString());MessageBox.Show(this,InstallerErrorText.DescribeUpdate(ex),"安装器更新未完成",MessageBoxButtons.OK,MessageBoxIcon.Warning);}
   }
   RoseButton Nav(string text){var b=new RoseButton(false){Text=text,Dock=DockStyle.Fill,Margin=new Padding(0,3,0,5),TextAlign=ContentAlignment.MiddleLeft,Padding=new Padding(14,0,0,0),ForeColor=Theme.Muted,Font=Theme.Font(10,true)};b.SetTint(Theme.White);return b;}
   void ShowPage(Panel panel,RoseButton active){foreach(var p in new Panel[]{configHost,helpHost,legacyHelpHost,guideHost,logHost})p.Visible=p==panel;panel.BringToFront();if(panel==guideHost)guideHost.EnsureLoaded();foreach(RoseButton n in new[]{nSetup,nCore,nRender,nHelp,nGuide,nPerfGuide,nLog}){n.SetTint(n==active?Theme.Blush:Theme.White);n.ForeColor=n==active?Theme.Deep:Theme.Muted;}}
@@ -284,11 +284,11 @@ namespace VaMSuiteInstaller {
    if(busy)return;
    if(!SelectedVersion.Certified&&(!checking||restoring))return;
    if(String.IsNullOrWhiteSpace(root.Text)){ShowConfig(rootCard,nSetup);MessageBox.Show("请选择 VaM 根目录",Text);return;}
-   if(!checking){var prompt=restoring?"恢复本套件的已记录事务？":"对所选 VaM 目录安装所选功能？请先退出游戏。";if(SelectedVersion.IsLegacy&&!restoring)prompt+="\n\n03\u4e3a\u6709\u9650\u517c\u5bb9\u7248\uff1b\u65e7\u7248\u7f3a\u5c11\u540e\u7eed\u5b98\u65b9\u5b89\u5168\u4fee\u590d\u3002\u5b8c\u6574\u591a\u706f\u6bdb\u53d1\u3001\u76ae\u80a4\u539f\u751f\u52a0\u901f\u3001\u7b2c\u4e09\u65b9\u6bdb\u53d1\u548c\u5168\u91cf\u9884\u6784\u5efa\u672a\u5b89\u88c5\u3002";if(MessageBox.Show(prompt,Text,MessageBoxButtons.YesNo)!=DialogResult.Yes)return;}
+   if(!checking){var prompt=restoring?"恢复本套件的已记录事务？":"对所选 VaM 目录安装所选功能？请先退出游戏。";if(!restoring&&replace.Checked&&SelectedVersion.RenderCertified)prompt+="\n\n已勾选备份并替换冲突的渲染文件。原有 VR 补丁可能暂时被替换，可通过恢复原文件还原。";if(SelectedVersion.IsLegacy&&!restoring)prompt+="\n\n03\u4e3a\u6709\u9650\u517c\u5bb9\u7248\uff1b\u65e7\u7248\u7f3a\u5c11\u540e\u7eed\u5b98\u65b9\u5b89\u5168\u4fee\u590d\u3002\u5b8c\u6574\u591a\u706f\u6bdb\u53d1\u3001\u76ae\u80a4\u539f\u751f\u52a0\u901f\u3001\u7b2c\u4e09\u65b9\u6bdb\u53d1\u548c\u5168\u91cf\u9884\u6784\u5efa\u672a\u5b89\u88c5\u3002";if(MessageBox.Show(prompt,Text,MessageBoxButtons.YesNo)!=DialogResult.Yes)return;}
    var job=BuildJob(checking,restoring);
    busy=true;log.Clear();status.Text="执行中 · 请勿退出";SetControls(false);ShowPage(logHost,nLog);
    try{await Task.Run(()=>job.Execute(WriteLog));status.Text="完成 · 请查看日志";MessageBox.Show(status.Text,Text);}
-   catch(Exception ex){WriteLog(ex.ToString());status.Text="失败 / 未完成 · 请查看日志";MessageBox.Show(ex.Message,Text,MessageBoxButtons.OK,MessageBoxIcon.Warning);}
+   catch(Exception ex){WriteLog(ex.ToString());status.Text="失败 / 未完成 · 请查看日志";MessageBox.Show(this,InstallerErrorText.Describe(ex),checking?"环境检查未完成":restoring?"恢复未完成":"安装未完成",MessageBoxButtons.OK,MessageBoxIcon.Warning);}
    finally{busy=false;SetControls(true);}
   }
   Job BuildJob(bool checking,bool restoring){

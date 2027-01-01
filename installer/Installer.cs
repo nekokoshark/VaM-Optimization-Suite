@@ -14,7 +14,7 @@ using System.Windows.Forms;
 
 namespace VaMSuiteInstaller {
  static class Program {
-  public const string Version = "0.5";
+  public const string Version = "0.5.1";
   [STAThread] static int Main(string[] args) {
    if(args.Length==2 && args[0]=="--self-test") {
     try { using(var w=Assembly.GetExecutingAssembly().GetManifestResourceStream("VaMSuite.UpdateWorker.exe")){if(w==null||w.Length==0)throw new InvalidDataException("Embedded update worker missing");} using(var p=new Payload()){p.Verify();foreach(string n in new[]{"radial-overview.png","radial-functions-1.png","radial-functions-2.png","radial-hair.png","keyboard.png","bindings.png","performance-loading.png","performance-cpu.png","performance-hair-lighting.png","performance-hair.png","performance-vr.png"})using(var img=p.ReadGuideImage(n)){if(img.Width<1000||img.Height<700)throw new InvalidDataException("Guide size");}File.WriteAllText(args[1],"PAYLOAD_SELF_TEST_PASS "+p.Count+" entries, all embedded hashes verified; GUIDE_IMAGES_PASS 11",Encoding.UTF8);} return 0; }
