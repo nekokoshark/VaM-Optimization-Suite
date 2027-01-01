@@ -1,0 +1,56 @@
+{
+  "schema": 1,
+  "assets": {
+    "custom": {
+      "name": "EyeVRS-Custom-20261224-ResizeFix.zip",
+      "url": "https://github.com/nekokoshark/VaM-Optimization-Suite/releases/download/v0.2.2-preview/EyeVRS-Custom-20261224-ResizeFix.zip",
+      "sha256": "04666CB59CD6F6FB6AFEEC9FD986095001AE1C122881F86271BF2E195EAD2EB0"
+    },
+    "ofxr": {
+      "name": "OFXR-VRS-V068.zip",
+      "url": "https://github.com/nekokoshark/VaM-Optimization-Suite/releases/download/v0.1.0-preview/OFXR-VRS-V068.zip",
+      "sha256": "B01AF064671CE5007ED6A4BCDD5F0C8BC68F506428BC5830EEE653A72E86CF13"
+    },
+    "fixed": {
+      "name": "VRPerfKit-VaM-Release.zip",
+      "url": "https://github.com/biorabbit/VRPerfKit_RSF/releases/download/release/Release.zip",
+      "sha256": "A0EBDFB4571C76943798DCA0A99ACE6258DDB47780005FA823D2D42EFFCA5F04"
+    },
+    "valve": {
+      "name": "openvr_api-1.16.8.dll",
+      "url": "https://raw.githubusercontent.com/ValveSoftware/openvr/v1.16.8/bin/win64/openvr_api.dll",
+      "sha256": "C3314D8822729FB7550D070F75C3EFDD2D099965E53416B2901996FC6CEE744F"
+    },
+    "opencomposite": {
+      "name": "OpenComposite-x64-openxr.dll",
+      "url": "https://znix.xyz/OpenComposite/download.php?arch=x64&branch=openxr",
+      "sha256": "827AD85F3606A4DC4A8F5561A8CA69E4C6C1B5D2B9CD3315A461B9270B08242C"
+    },
+    "source": {
+      "name": "OFXR-VRS-source.zip",
+      "url": "https://github.com/nekokoshark/VaM-OFXR/releases/download/v0.68.1-test.1/VaM-OFXR-Source-v0.68.1-test.1.zip",
+      "sha256": "5B3DF28703EBEEEDD7AE6C814BF655C1FD29459809B294FB9BE90A41462DBE6B"
+    }
+  },
+  "files": {
+    "customDxgi": "CE0ED5DD9DC8563D5C933C2A653D7C40DBB692DABF6EBA96A2EF9B2D250702A5",
+    "tracker": "7FEB1C2C7DDC5FA36FAC482EDFC028E8ADFF27486DD3E2A2CAE17698AE628B5B",
+    "customConfig": "DED011543F7D911D24EE486397A1DB764E4C0D860F02731A9BF474979FEFCFF3",
+    "ofxr": "E43C017A9F96283380705C2630E6229F78C4FE25D0DF332B2FE3D6FB8FD80D7B",
+    "fixedDxgi": "C6B729FE56C273180C80786F1B4A7CE942D7EA0B87571B116183D04A73905A48",
+    "oldOpenComposite": "D0BD5C02751986040FB3BCEEC4B8A40928D4F3502C7C4419FEF3864B670FEA02"
+  },
+  "vam_version": "1.22.0.3",
+  "game": {
+    "version": "1.22.0.3",
+    "certified": true,
+    "unityPlayer": "29A6B8BC7F71DA08556D4F8A35D257F90D09D0D83B9F28B7DF5BEF3B5EFB534B",
+    "exe": "9F5959A81214322C8246D4915308BCEB06AD23F9675B20B9E88B39E028A93BFD",
+    "mono": "3C4BDFDEE7F942D4F04F02F919E7E57D4D3A1BF966E317CD821742F35B775EDA",
+    "assemblyAccepted": [
+      "6817470F0F82D668461FBA2E58CE2A954AB5AE68F0F9DA693330AB2CB50FE6BB",
+      "BFEC3721587603814F277BABCA2D49E2674A65A6940D44E58C711B318020D89D"
+    ],
+    "certificationScope": "scoped_install_restore_only_real_HMD_not_verified"
+  }
+}

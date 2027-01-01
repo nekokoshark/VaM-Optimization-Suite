@@ -1,0 +1,16 @@
+{
+  "version": "1.22.0.3",
+  "status": "desktop_startup_and_restore_verified",
+  "base": "3c4bdfdee7f942d4f04f02f919e7e57d4d3a1bf966e317cd821742f35b775eda",
+  "target": "4829439127752424c4ee6d42c3e379337e125a470df51492ae2493455a336201",
+  "length": 2884608,
+  "patch": "patches/mono03.xorz",
+  "patchSha256": "2739cd7946be982aa67117bf0f51c40c94a45503d628ecb700ad188f8c6041cc",
+  "sourceReferenceBase": "d4b2d136e59822ee6ebcaa6abdeb65d3ecb0d0a80e05efa0f0790ed3e795fa24",
+  "originalDifferences": "265 bytes exclusively PE checksum and Authenticode certificate; mapped sections, PE directory/RVAs and raw code identical",
+  "gameTested": true,
+  "desktopStartup": "Actual isolated 1.22.0.3 test instance loaded target Mono 482943..., initialized Unity/D3D11, and reached Asset Manager Ready.",
+  "restoreVerified": true,
+  "fixtureLifecycle": "Install/check/repeat-install/restore/check/repeat-restore/reinstall/restore passed. All four original files preserved.",
+  "gcPerformanceMeasured": false
+}

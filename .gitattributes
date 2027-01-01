@@ -5,3 +5,6 @@ optimization/patches/upstream-installer/*.sha256 text eol=lf
 
 # Hash-pinned production notice must retain original bytes on checkout and archive.
 optimization/patches/hair-production-v04/HairMagic-CC-BY-SA-NOTICE.txt -text -diff
+
+# Version-specific 03 manifests pin source and binary bytes; never normalize these files.
+versions/1.22.0.3/** -text

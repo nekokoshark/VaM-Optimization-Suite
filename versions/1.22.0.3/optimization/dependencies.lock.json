@@ -1,0 +1,574 @@
+{
+  "schema": 1,
+  "optimization": {
+    "targetGameVersion": "1.22.0.3",
+    "certified": true,
+    "acceleration": {
+      "version": "1.8.26-r5",
+      "filename": "VaM_Load_Acceleration_1.8.26-r5.zip",
+      "url": "https://github.com/nekokoshark/VaM-Load-Acceleration/releases/download/v1.8.26-r5/VaM_Load_Acceleration_1.8.26-r5.zip",
+      "sha256": "7cc671305d8dcdda069298b6f9456c3398150914ee4acd42de2213d2690d81a4",
+      "includes": {
+        "VaM.Memory": "1.8.26",
+        "Quest3TriggerUI": "4.6.302"
+      }
+    },
+    "quest3Data": {
+      "version": "4.6.302-data-only",
+      "filename": "Quest3TriggerUI_v4.6.302.zip",
+      "url": "https://github.com/nekokoshark/Quest3TriggerUI/releases/download/v4.6.302/Quest3TriggerUI_v4.6.302.zip",
+      "sha256": "d98de56d3879b97076b7c97aa03d19ce6a6e622b3d35e535362477013b12f1a2",
+      "files": [
+        {
+          "path": "BepInEx/plugins/Quest3TriggerUI/pinyin_dict.txt",
+          "sha256": "fdeda443ce9f21044d697455ba4b07e1b6a1b7d34b818c83b61fd052ea963eea"
+        },
+        {
+          "path": "BepInEx/plugins/Quest3TriggerUI/pinyin_fuzzy.txt",
+          "sha256": "2e3fe618e2bb371cfffaed65318fed5b9fd60ec2e42932cf076a9bfaf926680d"
+        },
+        {
+          "path": "BepInEx/plugins/Quest3TriggerUI/pinyin_initials.txt",
+          "sha256": "ecf0283578dc0ef98c532a5a04a82367cb41f213e40fc0b3fd90d1230d6ecc37"
+        },
+        {
+          "path": "BepInEx/plugins/Quest3TriggerUI/pinyin_syllables.txt",
+          "sha256": "4b16b34bce2c184ce09199edcdbc3c9c3b65fdc67833ba15ce29ef70774f4635"
+        }
+      ]
+    },
+    "core": {
+      "base": "6817470f0f82d668461fba2e58ce2a954ab5ae68f0f9da693330ab2cb50fe6bb",
+      "target": "bfec3721587603814f277babca2d49e2674a65a6940d44e58c711b318020d89d",
+      "builder": "core/Build-03Bridge.ps1",
+      "existingMethods": 30631,
+      "existingFields": 27561
+    },
+    "sources": {
+      "Build-InputBridge.ps1": "395a132b50438ba5f8244eab7fc0213ef8cab4d1a985df0facb03c7cc139a5c8",
+      "src/pico/Bridge.cs": "574eb70caa1ad7fbe9e19aa4145cd5cfd8860836701b775cdade63d942de7643",
+      "src/pico/Input.cs": "c73af5891d75cabc406ca8716913bb15bacb82f17a1081656aa0f00499c99baf",
+      "src/pico/Signals.cs": "b78b112ff805e20867f4ab2293c2769b3ebe0ef430764802aa47355e7fc0690d",
+      "src/steam/Bridge.cs": "1326d7cec46fc0cdae54a60e0422032b71855fb6ba7806ccd064113d5fb0608a",
+      "src/steam/Input.cs": "71eeefd588535e617c4637a1b69e0f05edc13aff302dd7c3c7788535a7d884af",
+      "src/steam/Signals.cs": "ad77d3a5934154774b2327800e52916c4d23a4d59f028b045c9da440aa5b9d28",
+      "core/Build-03Bridge.ps1": "18edc78e78cf75c2b6d6ff04a70f0cb151280da3c2cce19ff7d4cde98c01286b"
+    },
+    "memoryCompatibility": {
+      "file": "memory/Aery.VaM03.MemoryCandidate.dll",
+      "path": "BepInEx/plugins/Aery.VaM03.MemoryCandidate.dll",
+      "sha256": "a7f54a0fbddde66f3e433533a5e3fafb72e2a3a820bbf622bbbd7671b453256d",
+      "defaultEnabled": true,
+      "verifiedModuleCount": 8,
+      "additionalOptIn": 0,
+      "runtimeValidated": false,
+      "status": "eight_verified_modules_release_subset"
+    },
+    "quest3Compatibility": {
+      "file": "q3/Quest3TriggerUI.payload.dll.disabled",
+      "path": "BepInEx/plugins/Quest3TriggerUI/Quest3TriggerUI.payload.dll.disabled",
+      "sha256": "eb4e3167c3abdf0f043cf903adc510a36014caf463f012d143897e5dbd51af09",
+      "hotLoaderSha256": "0b116ab9c876998883e82d3e838d2993f29f8cd63e404f00bdb70e06c67e7e99",
+      "sourceFile": "q3/Q3-03-portable-source.zip",
+      "sourceSha256": "9ecdb37837f6a1c6168c78b6ef99cd6012e329fbc2fe6fad512fa8fba3a9565e",
+      "nativeControlsCandidate": {
+        "file": "q3/native-controls/Quest3TriggerUI03.native-controls-candidate.dll",
+        "sha256": "d7b69597cf19a1526eb03b5bece6ca4671f057789195e73f5b302d1f9e19b30e",
+        "manifest": "q3/native-controls/Q3-03-native-controls-manifest.json",
+        "runtimeValidated": false
+      }
+    },
+    "excluded": [
+      "Performance",
+      "BC7",
+      "full Memory",
+      "prebuild",
+      "Hair",
+      "DiorBear core/bundle",
+      "SkinMeshPartDLL",
+      "fixed address native modules"
+    ],
+    "sourceArtifacts": [
+      {
+        "file": "q3/Q3-03-portable-source.zip",
+        "sha256": "9ecdb37837f6a1c6168c78b6ef99cd6012e329fbc2fe6fad512fa8fba3a9565e"
+      },
+      {
+        "file": "audio/Aery.VaM03.AudioCandidate.dll",
+        "sha256": "6c5a79b27bbbc537872ba355137a89c2107bd837502e0a85eb58dce35aeb1114"
+      },
+      {
+        "file": "audio/Audio03-source.zip",
+        "sha256": "6ffcad8481fea1d5b95b181814e28eacb5739ccf424dc52f357c3ac6a26853d4"
+      },
+      {
+        "file": "q3/native-controls/Quest3TriggerUI03.native-controls-candidate.dll",
+        "sha256": "d7b69597cf19a1526eb03b5bece6ca4671f057789195e73f5b302d1f9e19b30e"
+      },
+      {
+        "file": "q3/native-controls/Q3-03-native-controls-source.zip",
+        "sha256": "5d671d841ec482edc43072ba0596f5a1f188650c0c0b9ef50ced77b627d5d286"
+      },
+      {
+        "file": "bc7/Aery.VaM03.Bc7Load.dll",
+        "sha256": "b6660523f05fcc11b79885175faaa364892983cdd80ad1ab4d6d3555755b2e03"
+      },
+      {
+        "file": "bc7/Bc7Compat03.exe",
+        "sha256": "8a8be6b0b7fdd4ff2e05e077cd75bfb5fa6f0fc343b6d9ce237a16b549899952"
+      },
+      {
+        "file": "transform/Aery.Transform03.dll",
+        "sha256": "d16272ac8735246392cbb6368c27b79916630479114a12b333950154e924b95a"
+      },
+      {
+        "file": "transform/SpanNative.dll.disabled",
+        "sha256": "b366d81eda3b72f3f3e50058cec44bb9363b4b81f28f1015d7522300e89634fc"
+      },
+      {
+        "file": "transform/Transform03-source.zip",
+        "sha256": "858f7ad7b9b6d306efa0750282144f962b81460dab05935dd547e83d35f0e076"
+      },
+      {
+        "file": "hair/stocksp-external/StockSP03-Source.zip",
+        "sha256": "44cb511a92aae08ee5c7730c0d21f840f9a36bfdacf17794982f984b4a24d663"
+      },
+      {
+        "file": "local-generator-runtime/UnityPy03-CP312-x64.zip",
+        "sha256": "839532511a787f7a292664d10feb934bbd7bcedd488be85c61ce0bf3ba2fdff8"
+      },
+      {
+        "file": "local-generator-runtime/CPython312-extra-stdlib.zip",
+        "sha256": "1b3f4f4ed64a2ca1bf0002f6deb452e69976febcd103861db72a77cce34a7f4b"
+      }
+    ],
+    "extended03Candidates": {
+      "audio": {
+        "status": "compiled_verified_contract_pcm_fixture",
+        "file": "audio/Aery.VaM03.AudioCandidate.dll",
+        "runtimeValidated": false
+      },
+      "q3NativeControls": {
+        "status": "compiled_verified_22_api_9_policy",
+        "file": "q3/native-controls/Quest3TriggerUI03.native-controls-candidate.dll",
+        "runtimeValidated": false
+      },
+      "bc7": {
+        "status": "compiled_verified_14_guard_offline_fixture",
+        "file": "bc7/Aery.VaM03.Bc7Load.dll",
+        "runtimeValidated": false
+      },
+      "optionalHair": {
+        "status": "deprioritized_by_user_not_installed_or_packaged",
+        "runtimeValidated": false,
+        "approvedOwner": false,
+        "manifest": null
+      },
+      "fullPrebuild": "not_required_by_user"
+    },
+    "performanceCompatibility": {
+      "status": "candidate_abi_fixture_verified",
+      "runtimeValidated": false,
+      "files": [
+        {
+          "file": "audio/Aery.VaM03.AudioCandidate.dll",
+          "sha256": "6c5a79b27bbbc537872ba355137a89c2107bd837502e0a85eb58dce35aeb1114",
+          "path": "BepInEx/plugins/Aery.VaM03.AudioCandidate.dll"
+        },
+        {
+          "file": "transform/Aery.Transform03.dll",
+          "sha256": "d16272ac8735246392cbb6368c27b79916630479114a12b333950154e924b95a",
+          "path": "BepInEx/plugins/Aery.Transform03/Aery.Transform03.dll"
+        },
+        {
+          "file": "transform/SpanNative.dll.disabled",
+          "sha256": "b366d81eda3b72f3f3e50058cec44bb9363b4b81f28f1015d7522300e89634fc",
+          "path": "BepInEx/plugins/Aery.Transform03/SpanNative.dll.disabled"
+        },
+        {
+          "file": "cloth/Aery.Cloth03.dll",
+          "path": "BepInEx/plugins/Aery.Cloth03/Aery.Cloth03.dll",
+          "sha256": "fe52ace640be6dd07750c3e3f848ed5dc0a44261585236b636eaeba23251968f"
+        },
+        {
+          "file": "cloth/Build-Cloth03Local.ps1",
+          "path": "VaMSuiteOptimization/Cloth03-tools/Build-Cloth03Local.ps1",
+          "sha256": "ab17b484eb9622440b4060c4a319f454bbc418efd114a30502d37a2e42018faa"
+        },
+        {
+          "file": "cloth/README.md",
+          "path": "VaMSuiteOptimization/Cloth03-tools/README.md",
+          "sha256": "3b168500f71b0663952bda1f764215424ce62bf7e42b162cd8f89e6a7ff58b19"
+        },
+        {
+          "file": "cloth/cloth03-profile.json",
+          "path": "VaMSuiteOptimization/Cloth03-tools/cloth03-profile.json",
+          "sha256": "3118ec011d65c5c1dfa799a3fe5fd1f5bb488160c1740273ac3098e1e5d39952"
+        },
+        {
+          "file": "cloth/generator/bounds.hlsl",
+          "path": "VaMSuiteOptimization/Cloth03-tools/generator/bounds.hlsl",
+          "sha256": "3503e7648d9f9035a5b345f18e46ab56f0718d988a2a1cd5a69fe3d55f3a6808"
+        },
+        {
+          "file": "cloth/generator/cloth_patch.py",
+          "path": "VaMSuiteOptimization/Cloth03-tools/generator/cloth_patch.py",
+          "sha256": "4a3d5ed75a92cf82ca5dfa39b303c5b0b434f1009aea21046bd19216ab683b65"
+        },
+        {
+          "file": "cloth/generator/compile_bounds.py",
+          "path": "VaMSuiteOptimization/Cloth03-tools/generator/compile_bounds.py",
+          "sha256": "6a50d502dead242f89a4104945f182056df2de6eb78228a22fa0958fafb9ac99"
+        },
+        {
+          "file": "cloth/generator/dxbc.py",
+          "path": "VaMSuiteOptimization/Cloth03-tools/generator/dxbc.py",
+          "sha256": "d188cdaa02f65da20a164222b5a579e993fe01760ad7f0cd594beb1ba10ac030"
+        },
+        {
+          "file": "cloth/generator/generate_cloth03.py",
+          "path": "VaMSuiteOptimization/Cloth03-tools/generator/generate_cloth03.py",
+          "sha256": "2b9085389dff01fc10031ac0a10539e8683c659cce2e3a9a543364d424ed8315"
+        },
+        {
+          "file": "cloth/generator/inspect_shader.py",
+          "path": "VaMSuiteOptimization/Cloth03-tools/generator/inspect_shader.py",
+          "sha256": "554b52a1a74ab29c7faeb8d90810157e6f877aaba009ce0547d4b7dda95944ed"
+        },
+        {
+          "file": "hair/stocksp-external/Aery.VaM03.StockSP.External.dll",
+          "sha256": "927a647b77e1a516921367f27316d8561eaa1ca34a3b4c2ec3677c8bdeaea9cb",
+          "path": "BepInEx/plugins/Aery.VaM03.StockSP.External.dll"
+        },
+        {
+          "file": "hair/stocksp-external/audit-stock-hair03.py",
+          "sha256": "110078f9b860ecb232c79c583cf3cabc2690bb63bfdc50daf64f4bed93473af1",
+          "path": "VaMSuiteOptimization/StockSP03-tools/audit-stock-hair03.py"
+        },
+        {
+          "file": "hair/stocksp-external/dxbc.py",
+          "sha256": "d188cdaa02f65da20a164222b5a579e993fe01760ad7f0cd594beb1ba10ac030",
+          "path": "VaMSuiteOptimization/StockSP03-tools/dxbc.py"
+        },
+        {
+          "file": "hair/stocksp-external/Generate-StockSP03.ps1",
+          "sha256": "7bd3692d3ec4ec8bae0186685a882ef1547d799565d1d1bd1091e9db8267925d",
+          "path": "VaMSuiteOptimization/StockSP03-tools/Generate-StockSP03.ps1"
+        },
+        {
+          "file": "hair/stocksp-external/README.md",
+          "sha256": "6cc75d00d68035dfbc22993258bafe6ee6d8a1d1bc8dac8601db8f6f13c42f40",
+          "path": "VaMSuiteOptimization/StockSP03-tools/README.md"
+        },
+        {
+          "file": "hair/stocksp-external/verified-output-hashes.json",
+          "sha256": "6d52bbe91055c3927c65d17fd2a6a6900a3b86ff5899f5ee1dedcc3c417bc211",
+          "path": "VaMSuiteOptimization/StockSP03-tools/verified-output-hashes.json"
+        }
+      ]
+    },
+    "bc7Compatibility": {
+      "status": "candidate_independent_conversion_verified",
+      "runtimeValidated": false,
+      "files": [
+        {
+          "file": "bc7/Aery.VaM03.Bc7Load.dll",
+          "sha256": "b6660523f05fcc11b79885175faaa364892983cdd80ad1ab4d6d3555755b2e03",
+          "path": "BepInEx/plugins/Aery.VaM03.Bc7Load.dll"
+        },
+        {
+          "file": "bc7/Bc7Compat03.exe",
+          "sha256": "8a8be6b0b7fdd4ff2e05e077cd75bfb5fa6f0fc343b6d9ce237a16b549899952",
+          "path": "VaMSuiteOptimization/BC7-03-tools/Bc7Compat03.exe"
+        },
+        {
+          "file": "bc7/Convert-BC7-03.py",
+          "sha256": "875ff67b8599af7024f04435aa7f011cbab123ff37336597a4b7a100c5042f76",
+          "path": "VaMSuiteOptimization/BC7-03-tools/Convert-BC7-03.py"
+        }
+      ],
+      "archiveFiles": [
+        {
+          "entry": "VaMAcceleration/runtime/python/DLLs/_asyncio.pyd",
+          "path": "VaMSuiteOptimization/BC7-03-tools/runtime/python/DLLs/_asyncio.pyd",
+          "sha256": "c32c4cde3ba5364fe60693cfdf77e7a5033b812e3b771c31cf3bf062c7694bb7"
+        },
+        {
+          "entry": "VaMAcceleration/runtime/python/DLLs/_bz2.pyd",
+          "path": "VaMSuiteOptimization/BC7-03-tools/runtime/python/DLLs/_bz2.pyd",
+          "sha256": "54268c5cbefd96d9df377b40817cc09447d3a0a6734c300c442c0dde30cc75d7"
+        },
+        {
+          "entry": "VaMAcceleration/runtime/python/DLLs/_ctypes.pyd",
+          "path": "VaMSuiteOptimization/BC7-03-tools/runtime/python/DLLs/_ctypes.pyd",
+          "sha256": "eb533050b0b61203cc4918da1826372add87fe4acddb3f6e7b31301c7f93e67d"
+        },
+        {
+          "entry": "VaMAcceleration/runtime/python/DLLs/_hashlib.pyd",
+          "path": "VaMSuiteOptimization/BC7-03-tools/runtime/python/DLLs/_hashlib.pyd",
+          "sha256": "d99963665f72156067b432753d153ea456d0a0fa49d235c9b61bdb0a0d372ba4"
+        },
+        {
+          "entry": "VaMAcceleration/runtime/python/DLLs/_lzma.pyd",
+          "path": "VaMSuiteOptimization/BC7-03-tools/runtime/python/DLLs/_lzma.pyd",
+          "sha256": "6337c7e78b7753865b2759cf296449b9d7af6aae0708b364ab9550dad00272be"
+        },
+        {
+          "entry": "VaMAcceleration/runtime/python/DLLs/_overlapped.pyd",
+          "path": "VaMSuiteOptimization/BC7-03-tools/runtime/python/DLLs/_overlapped.pyd",
+          "sha256": "51a995c207d62f0260b0dad3ea2ceecef8ec97c68a39633a71bf6528b70778fe"
+        },
+        {
+          "entry": "VaMAcceleration/runtime/python/DLLs/_socket.pyd",
+          "path": "VaMSuiteOptimization/BC7-03-tools/runtime/python/DLLs/_socket.pyd",
+          "sha256": "371ae9f492330c021cb371a2e5be88ecb38b4e0dcb45a9f47376502b7920ff17"
+        },
+        {
+          "entry": "VaMAcceleration/runtime/python/DLLs/_ssl.pyd",
+          "path": "VaMSuiteOptimization/BC7-03-tools/runtime/python/DLLs/_ssl.pyd",
+          "sha256": "d71677bb53df30a58510d0985174132f12374207310aa4895d8a6b8b8fcc66a3"
+        },
+        {
+          "entry": "VaMAcceleration/runtime/python/DLLs/_uuid.pyd",
+          "path": "VaMSuiteOptimization/BC7-03-tools/runtime/python/DLLs/_uuid.pyd",
+          "sha256": "894f95ed8be644b3778a9836afd9bdbd6bd31df7788fd2683aff830b60badefa"
+        },
+        {
+          "entry": "VaMAcceleration/runtime/python/DLLs/libcrypto-3-x64.dll",
+          "path": "VaMSuiteOptimization/BC7-03-tools/runtime/python/DLLs/libcrypto-3-x64.dll",
+          "sha256": "35e0ae43af2876903b00ba955e400f6da1787defb1ba18b7ff35e540c7f4ed66"
+        },
+        {
+          "entry": "VaMAcceleration/runtime/python/DLLs/libffi-8.dll",
+          "path": "VaMSuiteOptimization/BC7-03-tools/runtime/python/DLLs/libffi-8.dll",
+          "sha256": "34985fc0a2d5942dd6c0cf3205549dc56ed6ebef410884419c87e5fe4e00e988"
+        },
+        {
+          "entry": "VaMAcceleration/runtime/python/DLLs/libssl-3-x64.dll",
+          "path": "VaMSuiteOptimization/BC7-03-tools/runtime/python/DLLs/libssl-3-x64.dll",
+          "sha256": "5bb445df170ac3df4524cd1f7edbad09bb249b77d1144f58ebd1615f730d162e"
+        },
+        {
+          "entry": "VaMAcceleration/runtime/python/DLLs/select.pyd",
+          "path": "VaMSuiteOptimization/BC7-03-tools/runtime/python/DLLs/select.pyd",
+          "sha256": "f04b6cb67a4fe77545bf7ebfb320b6ad216b5dc743215a33d70cd081233c94ac"
+        },
+        {
+          "entry": "VaMAcceleration/runtime/python/LICENSE.txt",
+          "path": "VaMSuiteOptimization/BC7-03-tools/runtime/python/LICENSE.txt",
+          "sha256": "886a0ead2d89030ee62dbff52b04e47ab91998341295bb9c56fb952b4e081c7a"
+        },
+        {
+          "entry": "VaMAcceleration/runtime/python/python.exe",
+          "path": "VaMSuiteOptimization/BC7-03-tools/runtime/python/python.exe",
+          "sha256": "372c2eae555b344520bf147be0096e009069aeca4e7f78d6aecea6d53158056a"
+        },
+        {
+          "entry": "VaMAcceleration/runtime/python/python3.dll",
+          "path": "VaMSuiteOptimization/BC7-03-tools/runtime/python/python3.dll",
+          "sha256": "c57bc21e131857f26db78d1512fbfcf67cac3273ee8b1cd704ed5645ec250884"
+        },
+        {
+          "entry": "VaMAcceleration/runtime/python/python312._pth",
+          "path": "VaMSuiteOptimization/BC7-03-tools/runtime/python/python312._pth",
+          "sha256": "0af0dcf009d248f807442b2e3af0434460fb1151c2eb477dc6ff54c5c447d88d"
+        },
+        {
+          "entry": "VaMAcceleration/runtime/python/python312.dll",
+          "path": "VaMSuiteOptimization/BC7-03-tools/runtime/python/python312.dll",
+          "sha256": "c1ce6d603041759061139f482c4b90c4ac9db676e30abf52fda66a794aab1bd0"
+        },
+        {
+          "entry": "VaMAcceleration/runtime/python/python312.zip",
+          "path": "VaMSuiteOptimization/BC7-03-tools/runtime/python/python312.zip",
+          "sha256": "9d8abe78d7bc540abc73f5e9feef6cf3fa6890a7de3a935aae08f93924b73fcb"
+        },
+        {
+          "entry": "VaMAcceleration/runtime/python/vcruntime140.dll",
+          "path": "VaMSuiteOptimization/BC7-03-tools/runtime/python/vcruntime140.dll",
+          "sha256": "d5e4d9a3e835fa679450145d6a7d94e36573a509317111904d9b3712c30d9066"
+        },
+        {
+          "entry": "VaMAcceleration/runtime/python/vcruntime140_1.dll",
+          "path": "VaMSuiteOptimization/BC7-03-tools/runtime/python/vcruntime140_1.dll",
+          "sha256": "1f2d41c4aa5db0bc33ebf7b66d72943a817d7ce6cbe880502a9403823633093f"
+        },
+        {
+          "entry": "VaMAcceleration/tools/texconv.exe",
+          "path": "VaMSuiteOptimization/BC7-03-tools/tools/texconv.exe",
+          "sha256": "61628997fc723a273627f4f8efc63ffae1f45181925571f7e8764d8a45cccf6c"
+        },
+        {
+          "entry": "VaMAcceleration/licenses/DirectXTex.txt",
+          "path": "VaMSuiteOptimization/BC7-03-tools/licenses/DirectXTex.txt",
+          "sha256": "c2cfccb812fe482101a8f04597dfc5a9991a6b2748266c47ac91b6a5aae15383"
+        },
+        {
+          "entry": "VaMAcceleration/licenses/Python.txt",
+          "path": "VaMSuiteOptimization/BC7-03-tools/licenses/Python.txt",
+          "sha256": "886a0ead2d89030ee62dbff52b04e47ab91998341295bb9c56fb952b4e081c7a"
+        },
+        {
+          "entry": "VaMAcceleration/licenses/OpenSSL.txt",
+          "path": "VaMSuiteOptimization/BC7-03-tools/licenses/OpenSSL.txt",
+          "sha256": "7d5450cb2d142651b8afa315b5f238efc805dad827d91ba367d8516bc9d49e7a"
+        },
+        {
+          "entry": "VaMAcceleration/licenses/Libffi.txt",
+          "path": "VaMSuiteOptimization/BC7-03-tools/licenses/Libffi.txt",
+          "sha256": "17b64dc60f3b6897a60f971e288b973f655c2edcdf08b25f3c3dd5549857881c"
+        },
+        {
+          "entry": "THIRD_PARTY_NOTICES.md",
+          "path": "VaMSuiteOptimization/BC7-03-tools/THIRD_PARTY_NOTICES.md",
+          "sha256": "e52485814aa943610dc0ce31153533026df3f5554cfe0abf979e9b7eda7af27f"
+        }
+      ]
+    },
+    "clothCompatibility": {
+      "status": "local_generation_only",
+      "dependency": "UnityPy 1.25.4 (separately installed), Python 3.9+, Windows D3DCompiler_47",
+      "target": "BepInEx/plugins/Aery.Cloth03/ClothBlocks03.local.assetbundle",
+      "sha256": "3958ffd53cb65eb9b1ba8a152d2b93a0e266eea1e13f9c9f6cb2acd7279a65ea",
+      "runtimeValidated": false
+    },
+    "stockSpCompatibility": {
+      "status": "aa_compatibility_only_no_speedup_claim",
+      "target": "BepInEx/cache/Aery.StockSP03/StockSP.data",
+      "sha256": "7d4aec2711d7d69059009fbce69c22221c0c8a1464380d55e4a39087a031cc67",
+      "runtimeValidated": false
+    },
+    "localGeneratorRuntime": {
+      "files": [
+        {
+          "file": "local-generator-runtime/UnityPy03-CP312-x64.zip",
+          "sha256": "839532511a787f7a292664d10feb934bbd7bcedd488be85c61ce0bf3ba2fdff8"
+        },
+        {
+          "file": "local-generator-runtime/CPython312-extra-stdlib.zip",
+          "sha256": "1b3f4f4ed64a2ca1bf0002f6deb452e69976febcd103861db72a77cce34a7f4b"
+        },
+        {
+          "file": "local-generator-runtime/Run-Asset03.py",
+          "sha256": "0c6a527b3cd01ef3881b3d3dd1285e59269e350c3f1b811e6832efbe44cddbcb"
+        },
+        {
+          "file": "local-generator-runtime/payload-manifest.json",
+          "sha256": "d9c28f5c85397d05995865cf3df5a135017bec5f7d329c0242bd11edbc412aba"
+        },
+        {
+          "file": "local-generator-runtime/NOTICE.json",
+          "sha256": "06c02b8734cbc8410f99fbff313837a8ab3a724864ae5aee6b3403063d93dbec"
+        }
+      ],
+      "archiveFiles": [
+        {
+          "entry": "VaMAcceleration/runtime/python/DLLs/_asyncio.pyd",
+          "path": "VaMSuiteOptimization/BC7-03-tools/runtime/python/DLLs/_asyncio.pyd",
+          "sha256": "c32c4cde3ba5364fe60693cfdf77e7a5033b812e3b771c31cf3bf062c7694bb7"
+        },
+        {
+          "entry": "VaMAcceleration/runtime/python/DLLs/_bz2.pyd",
+          "path": "VaMSuiteOptimization/BC7-03-tools/runtime/python/DLLs/_bz2.pyd",
+          "sha256": "54268c5cbefd96d9df377b40817cc09447d3a0a6734c300c442c0dde30cc75d7"
+        },
+        {
+          "entry": "VaMAcceleration/runtime/python/DLLs/_ctypes.pyd",
+          "path": "VaMSuiteOptimization/BC7-03-tools/runtime/python/DLLs/_ctypes.pyd",
+          "sha256": "eb533050b0b61203cc4918da1826372add87fe4acddb3f6e7b31301c7f93e67d"
+        },
+        {
+          "entry": "VaMAcceleration/runtime/python/DLLs/_hashlib.pyd",
+          "path": "VaMSuiteOptimization/BC7-03-tools/runtime/python/DLLs/_hashlib.pyd",
+          "sha256": "d99963665f72156067b432753d153ea456d0a0fa49d235c9b61bdb0a0d372ba4"
+        },
+        {
+          "entry": "VaMAcceleration/runtime/python/DLLs/_lzma.pyd",
+          "path": "VaMSuiteOptimization/BC7-03-tools/runtime/python/DLLs/_lzma.pyd",
+          "sha256": "6337c7e78b7753865b2759cf296449b9d7af6aae0708b364ab9550dad00272be"
+        },
+        {
+          "entry": "VaMAcceleration/runtime/python/DLLs/_overlapped.pyd",
+          "path": "VaMSuiteOptimization/BC7-03-tools/runtime/python/DLLs/_overlapped.pyd",
+          "sha256": "51a995c207d62f0260b0dad3ea2ceecef8ec97c68a39633a71bf6528b70778fe"
+        },
+        {
+          "entry": "VaMAcceleration/runtime/python/DLLs/_socket.pyd",
+          "path": "VaMSuiteOptimization/BC7-03-tools/runtime/python/DLLs/_socket.pyd",
+          "sha256": "371ae9f492330c021cb371a2e5be88ecb38b4e0dcb45a9f47376502b7920ff17"
+        },
+        {
+          "entry": "VaMAcceleration/runtime/python/DLLs/_ssl.pyd",
+          "path": "VaMSuiteOptimization/BC7-03-tools/runtime/python/DLLs/_ssl.pyd",
+          "sha256": "d71677bb53df30a58510d0985174132f12374207310aa4895d8a6b8b8fcc66a3"
+        },
+        {
+          "entry": "VaMAcceleration/runtime/python/DLLs/_uuid.pyd",
+          "path": "VaMSuiteOptimization/BC7-03-tools/runtime/python/DLLs/_uuid.pyd",
+          "sha256": "894f95ed8be644b3778a9836afd9bdbd6bd31df7788fd2683aff830b60badefa"
+        },
+        {
+          "entry": "VaMAcceleration/runtime/python/DLLs/libcrypto-3-x64.dll",
+          "path": "VaMSuiteOptimization/BC7-03-tools/runtime/python/DLLs/libcrypto-3-x64.dll",
+          "sha256": "35e0ae43af2876903b00ba955e400f6da1787defb1ba18b7ff35e540c7f4ed66"
+        },
+        {
+          "entry": "VaMAcceleration/runtime/python/DLLs/libffi-8.dll",
+          "path": "VaMSuiteOptimization/BC7-03-tools/runtime/python/DLLs/libffi-8.dll",
+          "sha256": "34985fc0a2d5942dd6c0cf3205549dc56ed6ebef410884419c87e5fe4e00e988"
+        },
+        {
+          "entry": "VaMAcceleration/runtime/python/DLLs/libssl-3-x64.dll",
+          "path": "VaMSuiteOptimization/BC7-03-tools/runtime/python/DLLs/libssl-3-x64.dll",
+          "sha256": "5bb445df170ac3df4524cd1f7edbad09bb249b77d1144f58ebd1615f730d162e"
+        },
+        {
+          "entry": "VaMAcceleration/runtime/python/DLLs/select.pyd",
+          "path": "VaMSuiteOptimization/BC7-03-tools/runtime/python/DLLs/select.pyd",
+          "sha256": "f04b6cb67a4fe77545bf7ebfb320b6ad216b5dc743215a33d70cd081233c94ac"
+        },
+        {
+          "entry": "VaMAcceleration/runtime/python/LICENSE.txt",
+          "path": "VaMSuiteOptimization/BC7-03-tools/runtime/python/LICENSE.txt",
+          "sha256": "886a0ead2d89030ee62dbff52b04e47ab91998341295bb9c56fb952b4e081c7a"
+        },
+        {
+          "entry": "VaMAcceleration/runtime/python/python.exe",
+          "path": "VaMSuiteOptimization/BC7-03-tools/runtime/python/python.exe",
+          "sha256": "372c2eae555b344520bf147be0096e009069aeca4e7f78d6aecea6d53158056a"
+        },
+        {
+          "entry": "VaMAcceleration/runtime/python/python3.dll",
+          "path": "VaMSuiteOptimization/BC7-03-tools/runtime/python/python3.dll",
+          "sha256": "c57bc21e131857f26db78d1512fbfcf67cac3273ee8b1cd704ed5645ec250884"
+        },
+        {
+          "entry": "VaMAcceleration/runtime/python/python312._pth",
+          "path": "VaMSuiteOptimization/BC7-03-tools/runtime/python/python312._pth",
+          "sha256": "0af0dcf009d248f807442b2e3af0434460fb1151c2eb477dc6ff54c5c447d88d"
+        },
+        {
+          "entry": "VaMAcceleration/runtime/python/python312.dll",
+          "path": "VaMSuiteOptimization/BC7-03-tools/runtime/python/python312.dll",
+          "sha256": "c1ce6d603041759061139f482c4b90c4ac9db676e30abf52fda66a794aab1bd0"
+        },
+        {
+          "entry": "VaMAcceleration/runtime/python/python312.zip",
+          "path": "VaMSuiteOptimization/BC7-03-tools/runtime/python/python312.zip",
+          "sha256": "9d8abe78d7bc540abc73f5e9feef6cf3fa6890a7de3a935aae08f93924b73fcb"
+        },
+        {
+          "entry": "VaMAcceleration/runtime/python/vcruntime140.dll",
+          "path": "VaMSuiteOptimization/BC7-03-tools/runtime/python/vcruntime140.dll",
+          "sha256": "d5e4d9a3e835fa679450145d6a7d94e36573a509317111904d9b3712c30d9066"
+        },
+        {
+          "entry": "VaMAcceleration/runtime/python/vcruntime140_1.dll",
+          "path": "VaMSuiteOptimization/BC7-03-tools/runtime/python/vcruntime140_1.dll",
+          "sha256": "1f2d41c4aa5db0bc33ebf7b66d72943a817d7ce6cbe880502a9403823633093f"
+        }
+      ]
+    },
+    "certificationScope": "scoped_03_install_restore_and_independent_component_validation_not_full_gameplay_or_security_certification"
+  }
+}

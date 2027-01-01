@@ -17,6 +17,99 @@ def fetch(spec,cache):
  subprocess.run(['curl.exe','--fail','--location','--proto','=https','--proto-redir','=https','--connect-timeout','20','--max-time','1200',spec['url'],'-o',str(tmp)],check=True)
  if digest(tmp)!=expected:raise RuntimeError('Download checksum mismatch: '+p.name)
  tmp.rename(p);return p
+def profile_asset(spec,cache,version):
+ # The same download may be reused only when its exact pinned digest matches.
+ # Different binaries with an equal filename get their own cache.
+ name=spec.get('filename',spec.get('name'))
+ if not isinstance(name,str) or not name or pathlib.Path(name).name!=name:
+  raise RuntimeError('Invalid versioned asset filename')
+ common=cache/name
+ if common.is_file() and digest(common)==spec['sha256'].lower():return common
+ owned=cache/'versions'/version;owned.mkdir(parents=True,exist_ok=True)
+ return fetch(spec,owned)
+
+def versioned_script_files(base,mod,prefix,files):
+ for p in (base/mod).rglob('*'):
+  if p.is_file() and p.suffix.lower() in ('.ps1','.bat','.json','.cs','.md','.py','.sha256') and not any(x in ('packages','build','cache','hair-production-v04') for x in p.relative_to(base/mod).parts):
+   if p.is_symlink() or not p.resolve().is_relative_to(base.resolve()):
+    raise RuntimeError('Unsafe versioned source path: '+str(p))
+   files.append((p,prefix+p.relative_to(base).as_posix()))
+
+def versioned_locked_file(base,relative,sha,prefix,files):
+ if not isinstance(relative,str) or not relative or '\\' in relative:
+  raise RuntimeError('Invalid versioned file path')
+ rel=pathlib.PurePosixPath(relative)
+ if rel.is_absolute() or '..' in rel.parts:
+  raise RuntimeError('Invalid versioned file path: '+relative)
+ p=base/relative
+ if p.is_symlink() or not p.resolve().is_relative_to(base.resolve()):
+  raise RuntimeError('Unsafe versioned file path: '+relative)
+ if not p.is_file() or not isinstance(sha,str) or digest(p)!=sha.lower():
+  raise RuntimeError('Versioned file checksum mismatch: '+relative)
+ files.append((p,prefix+rel.as_posix()))
+
+def collect_version03(files,cache):
+ version='1.22.0.3'
+ base=ROOT/'versions'/version
+ if not base.is_dir():
+  print('VERSIONED_PROFILE_ABSENT '+version+'; no 03 payload embedded')
+  return
+ prefix='scripts/versions/'+version+'/'
+ before=len(files)
+ for mod in ('optimization','render'):versioned_script_files(base,mod,prefix,files)
+ prerequisite=base/'Ensure-Prerequisites.ps1'
+ if prerequisite.is_file():files.append((prerequisite,prefix+prerequisite.name))
+ render_manifest=base/'render/dependencies.json'
+ if render_manifest.is_file():
+  ren=json.loads(render_manifest.read_text(encoding='utf-8-sig'))
+  game=ren.get('game',{})
+  if ren.get('vam_version')!=version or game.get('version')!=version or not isinstance(game.get('certified'),bool):
+   raise RuntimeError('Version mismatch or missing certification in '+str(render_manifest))
+  required=('custom','ofxr','fixed','valve')
+  for name in required:
+   p=profile_asset(ren['assets'][name],cache,version)
+   files.append((p,'render-cache/versions/'+version+'/'+p.name))
+  scripts=('Install-Render.ps1','Restore-Render.ps1','Launch.ps1','Render-Common.ps1')
+  if any(not (base/'render'/name).is_file() for name in scripts):
+   raise RuntimeError('Incomplete versioned render scripts')
+  print('VERSIONED_RENDER_STAGED '+version+' manifestCertified='+str(game['certified'])+' pinnedAssets='+str(len(required)))
+ # Incomplete optimization profiles are retained as separately scoped, locked
+ # research inputs. A full independent dependency lock is optional until admitted.
+ optim_base=base/'optimization'
+ for manifest in optim_base.glob('*-profile.json'):
+  profile=json.loads(manifest.read_text(encoding='utf-8-sig'))
+  if profile.get('version')!=version:
+   raise RuntimeError('Version mismatch in '+manifest.name)
+  if ('patch' in profile)!=('patchSha256' in profile):
+   raise RuntimeError('Versioned patch lacks checksum: '+manifest.name)
+  if 'patch' in profile:versioned_locked_file(optim_base,profile['patch'],profile['patchSha256'],prefix+'optimization/',files)
+ opt_manifest=optim_base/'dependencies.lock.json'
+ if opt_manifest.is_file():
+  opt=json.loads(opt_manifest.read_text(encoding='utf-8-sig'))['optimization']
+  if opt.get('targetGameVersion')!=version:
+   raise RuntimeError('Versioned optimization lock does not target '+version)
+  for key in ('acceleration','performance','quest3Data'):
+   if key in opt:
+    p=profile_asset(opt[key],cache,version)
+    files.append((p,'optimization-cache/versions/'+version+'/'+p.name))
+  for key in ('quest3Compatibility','memoryCompatibility','textureCacheWarm'):
+   if key in opt:
+    compat=opt[key]
+    versioned_locked_file(optim_base,compat['file'],compat['sha256'],prefix+'optimization/',files)
+  if 'hairProduction' in opt:
+   for h in opt['hairProduction']['files']:
+    versioned_locked_file(optim_base,h['file'],h['sha256'],prefix+'optimization/',files)
+  for artifact in opt.get('sourceArtifacts', []):
+   versioned_locked_file(optim_base,artifact['file'],artifact['sha256'],prefix+'optimization/',files)
+  for key in ('performanceCompatibility','bc7Compatibility'):
+   for entry in opt.get(key, {}).get('files', []):
+    verified=[]
+    versioned_locked_file(optim_base,entry['file'],entry['sha256'],prefix+'optimization/',verified)
+    if not any(dest==verified[0][1] for _,dest in files):files.extend(verified)
+  print('VERSIONED_OPTIMIZATION_STAGED '+version+'; independent lock present')
+ else:print('VERSIONED_OPTIMIZATION_PENDING '+version+'; no full independent dependency lock')
+ print('VERSIONED_PROFILE_STAGED '+version+' entries='+str(len(files)-before)+'; packaging does not certify gameplay')
+
 def main():
  ap=argparse.ArgumentParser();ap.add_argument('--cache',type=pathlib.Path,default=HERE/'build-cache');ap.add_argument('--out',type=pathlib.Path,default=HERE/'out');a=ap.parse_args()
  cache=a.cache.resolve();out=a.out.resolve();cache.mkdir(parents=True,exist_ok=True);out.mkdir(parents=True,exist_ok=True)
@@ -47,6 +140,11 @@ def main():
  for name in ('radial-overview.png','radial-functions-1.png','radial-functions-2.png','radial-hair.png','keyboard.png','bindings.png','performance-loading.png','performance-cpu.png','performance-hair-lighting.png','performance-hair.png','performance-vr.png'):
   files.append((HERE/'guide'/name,'guide/'+name))
  files.append((HERE/'Ensure-Prerequisites.ps1','scripts/Ensure-Prerequisites.ps1'))
+ collect_version03(files,cache)
+ names=set()
+ for p,n in files:
+  if n in names:raise RuntimeError('Duplicate payload entry: '+n)
+  names.add(n)
  payload=out/'InstallerPayload.zip'
  with zipfile.ZipFile(payload,'w',zipfile.ZIP_DEFLATED,compresslevel=6) as z:
   rows=[]
@@ -58,7 +156,7 @@ def main():
  if not csc.exists():raise RuntimeError('Microsoft .NET Framework C# compiler missing')
  worker=out/'VaMSuite.UpdateWorker.exe'
  subprocess.run([str(csc),'/nologo','/codepage:65001','/target:winexe','/platform:x64','/optimize+','/r:System.dll','/r:System.Windows.Forms.dll','/out:'+str(worker),str(HERE/'InstallerUpdateWorker.cs')],check=True)
- exe=out/'VaM-Optimization-Suite-Installer-v0.4.exe'
+ exe=out/'VaM-Optimization-Suite-Installer-v0.5.exe'
  opts=['/nologo','/codepage:65001','/target:winexe','/platform:x64','/optimize+','/r:System.dll','/r:System.Core.dll','/r:System.Drawing.dll','/r:System.Windows.Forms.dll','/r:System.IO.Compression.dll','/r:System.IO.Compression.FileSystem.dll','/r:System.Web.Extensions.dll','/resource:'+str(payload)+',VaMSuite.Payload.zip','/resource:'+str(worker)+',VaMSuite.UpdateWorker.exe','/out:'+str(exe),str(HERE/'Installer.cs'),str(HERE/'InstallerUi.cs'),str(HERE/'InstallerUpdater.cs'),str(HERE/'GuidePane.cs')]
  subprocess.run([str(csc)]+opts,check=True)
  report=out/'installer-self-test.txt'

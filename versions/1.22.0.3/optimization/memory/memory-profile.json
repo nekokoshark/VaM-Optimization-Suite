@@ -1,0 +1,140 @@
+{
+  "schema": 3,
+  "package": "Aery.VaM03.MemoryCandidate",
+  "pluginVersion": "0.0.2",
+  "pluginGuid": "aery.vam03.memorycandidate",
+  "gameVersion": "1.22.0.3",
+  "status": "Scoped R3 release: eight independently verified modules only. R1 combined desktop startup and five further actual 03 targeted fixtures; retained module IL equivalent to R2. No R3 game/HMD launch.",
+  "globalEnabledDefault": false,
+  "globalConfig": {
+    "section": "Candidate",
+    "key": "Enabled"
+  },
+  "binary": "Aery.VaM03.MemoryCandidate.dll",
+  "binarySha256": "A7F54A0FBDDDE66F3E433533A5E3FAFB72E2A3A820BBF622BBBD7671B453256D",
+  "targetSha256": {
+    "original03": "6817470F0F82D668461FBA2E58CE2A954AB5AE68F0F9DA693330AB2CB50FE6BB",
+    "bridge03": "BFEC3721587603814F277BABCA2D49E2674A65A6940D44E58C711B318020D89D",
+    "unityPlayer": "29A6B8BC7F71DA08556D4F8A35D257F90D09D0D83B9F28B7DF5BEF3B5EFB534B",
+    "sharpZipLib": "40B3D590F95191F3E33E5D00E534FA40F823D9B1BB2A9AFE05F139C4E0A3AF8D"
+  },
+  "modules": [
+    {
+      "name": "AllocatedObjectRetirement",
+      "section": "Modules",
+      "enabledDefault": true,
+      "evidence": "R1 combined actual 03 desktop startup"
+    },
+    {
+      "name": "FailedAssetOperationRetirement",
+      "section": "Modules",
+      "enabledDefault": true,
+      "evidence": "R1 combined actual 03 desktop startup"
+    },
+    {
+      "name": "ZipEntryLookup",
+      "section": "Modules",
+      "enabledDefault": true,
+      "evidence": "R1 combined actual 03 desktop startup; 960 oracle comparisons (958 cache hits), zero mismatch"
+    },
+    {
+      "name": "MorphTargetStringReuse",
+      "section": "Modules",
+      "enabledDefault": true,
+      "evidence": "Actual original 03 Mono 241 baseline / 432 patched checks; bridge 432; private formula identity preserved; rollback"
+    },
+    {
+      "name": "DependencyErrorPropagation",
+      "section": "Modules",
+      "enabledDefault": true,
+      "evidence": "Actual 03 method, 15 comparisons; dependency errors preserved, same object/lease; rollback"
+    },
+    {
+      "name": "AudioEncodedStream",
+      "section": "Modules",
+      "enabledDefault": true,
+      "evidence": "Actual 03 native loader, 18 checks, 0-16MiB; identical bytes/native owner released; rollback"
+    },
+    {
+      "name": "TextureScratchLifetime",
+      "section": "Modules",
+      "enabledDefault": true,
+      "evidence": "Actual 03 GDI decode, 48 cases, identical dimensions/format/raw bytes; rollback"
+    },
+    {
+      "name": "BumpNormalRowConverter",
+      "section": "Modules",
+      "enabledDefault": true,
+      "evidence": "Actual 03 GDI, 36 cases, scratch coexistence/rollback, identical raw bytes and dimensions"
+    }
+  ],
+  "files": [
+    {
+      "path": "Aery.VaM03.MemoryCandidate.dll",
+      "sha256": "A7F54A0FBDDDE66F3E433533A5E3FAFB72E2A3A820BBF622BBBD7671B453256D"
+    },
+    {
+      "path": "AllocatedObjectRetirement.cs",
+      "sha256": "ACA83F8DD1B1B41FA955A97E6820EE29D6D456424550C9F3E7E2F87D3001FA60"
+    },
+    {
+      "path": "AudioEncodedStream.cs",
+      "sha256": "00ACF62F00C4283920DC619EDF410C3AEF05E699203AE662D1B81B3F4530FD7F"
+    },
+    {
+      "path": "Build-Memory03.ps1",
+      "sha256": "B3FE8D4CD61573B9706E5C7484BC2C95D78FF89CC9977DBE242DF7726B233AFB"
+    },
+    {
+      "path": "BumpNormalRowConverter.cs",
+      "sha256": "AFA4002BFBEEAEBA4054479EEC5335E2486F8427A3DDC68CCD4C36F66A2C2764"
+    },
+    {
+      "path": "DependencyErrorPropagation.cs",
+      "sha256": "3E1E16BFA6A1A07E33CDB678499BE713CCEE43EF0830C87E7B093FC5BDFAE6F0"
+    },
+    {
+      "path": "FailedAssetOperationRetirement.cs",
+      "sha256": "9EF032DB5C192BD99A860C97D7725D04898DD91228A51484C219E9094F956323"
+    },
+    {
+      "path": "Memory03Plugin.cs",
+      "sha256": "F7975FCFC9C8C31144B2B6EBD0CBBE0A56316C29C087E70F881B77D9DCB972B3"
+    },
+    {
+      "path": "MorphTargetStringReuse.cs",
+      "sha256": "D39D6A6234D05170241B6E7EA6256718D251B8D92AED168E44BD19F0353B8CF9"
+    },
+    {
+      "path": "TextureScratchLifetime.cs",
+      "sha256": "DE23CD2E7E4E0660D587AF3B7A5559E402EA56479DB3439E8ECE5A012F6B2CE9"
+    },
+    {
+      "path": "WeakObservationIndex.cs",
+      "sha256": "D6214889F1D8AA0EFCE0934EB03D4300224FDB14D67B8D2C9280B978E19F65A6"
+    },
+    {
+      "path": "ZipEntryLookup.cs",
+      "sha256": "9FA767DAE3FC401F99EEAE7DB349C0959FD0B8586296231A141DC16D782ABAC2"
+    }
+  ],
+  "scopeExclusions": [
+    "Original 13 full core and complete VaM.Memory plugin",
+    "Audio PCM chunks (separate R2 project)",
+    "Texture upload/cache/decode scheduler and completion budgets",
+    "Scene prefab preload/scene cancellation queue",
+    "Morph snapshot native core caches",
+    "Native 13 batching/soft-body/doorstop",
+    "Compiler/security/access/path validation modifications"
+  ],
+  "verification": {
+    "normalizedIL": {
+      "comparedTypes": 18,
+      "comparedMethods": 110,
+      "differences": 0,
+      "excludes": "bootstrap and module type only"
+    },
+    "experimentalModulesIncluded": 0,
+    "rawRetainedSourceFilesIdentical": 9
+  }
+}

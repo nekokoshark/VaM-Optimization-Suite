@@ -1,0 +1,46 @@
+{
+  "version": "1.22.0.3",
+  "certified": false,
+  "status": "portable_compile_and_combined_desktop_startup_pass",
+  "previousStartupVerifiedSha256": "8fbf43f1d864f826c20840494c1355e682417844d80215790e2e30fa9e806a0f",
+  "portableCandidateSha256": "eb4e3167c3abdf0f043cf903adc510a36014caf463f012d143897e5dbd51af09",
+  "sourceFiles": 172,
+  "sourceHashListSha256": "cd6e0ec88ab5bb6ee37f4ca25af82559a5d874d7865261f2fa3a4618c6363b8b",
+  "buildScriptSha256": "f9b285a12991275d0638973a2d8b53706e7e986c326123c290c4eb7371c9faee",
+  "compatibleCoreBridgeSha256": "bfec3721587603814f277babca2d49e2674a65a6940d44e58c711b318020d89d",
+  "hotLoaderSha256": "0b116ab9c876998883e82d3e838d2993f29f8cd63e404f00bdb70e06c67e7e99",
+  "portableDelta": {
+    "changedSourceFiles": 4,
+    "pathSites": 8,
+    "normalizedChangedMethods": 7,
+    "addedPathGetters": 6,
+    "removedMethods": 0,
+    "unchangedOldMethods": 4096
+  },
+  "gates": {
+    "gameVersionCertified": false,
+    "advancedHairControls": false,
+    "VRRecording": false,
+    "DLSS": false,
+    "PhysicsBudget": false,
+    "SSS": false
+  },
+  "runtimeSmoke": {
+    "priorCandidate": true,
+    "portableCandidate": true,
+    "headsetUI": false,
+    "portableEvidence": "2027-01-01 isolated 03 desktop: exact EB4E3167... loaded, Awake/Update, all four pinyin dictionaries loaded, three Memory modules active, Chainloader + Asset Manager Ready, no Fatal/MissingMethod; headset ring interaction not tested."
+  },
+  "files": [
+    {
+      "file": "Quest3TriggerUI.payload.dll.disabled",
+      "path": "BepInEx/plugins/Quest3TriggerUI/Quest3TriggerUI.payload.dll.disabled",
+      "sha256": "eb4e3167c3abdf0f043cf903adc510a36014caf463f012d143897e5dbd51af09"
+    },
+    {
+      "file": "Q3-03-portable-source.zip",
+      "sha256": "9ecdb37837f6a1c6168c78b6ef99cd6012e329fbc2fe6fad512fa8fba3a9565e",
+      "role": "corresponding source and reproducible build"
+    }
+  ]
+}

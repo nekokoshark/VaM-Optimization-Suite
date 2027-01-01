@@ -1,0 +1,34 @@
+{
+  "version": "1.22.0.3",
+  "candidate": "native-controls",
+  "certified": false,
+  "sha256": "d7b69597cf19a1526eb03b5bece6ca4671f057789195e73f5b302d1f9e19b30e",
+  "basePortableSha256": "EB4E3167C3ABDF0F043CF903ADC510A36014CAF463F012D143897E5DBD51AF09",
+  "changedSources": [
+    "Quest3TriggerUI.cs",
+    "VrKeyboardOverlay.cs"
+  ],
+  "sourceCount": 172,
+  "apiRefsResolved": 22,
+  "policyFixtureCases": 9,
+  "supportedAdditionalControls": [
+    "physics.budget",
+    "physics.budget.off",
+    "physics.budget.balanced",
+    "physics.budget.aggressive",
+    "physics.budget.haircoll"
+  ],
+  "notAdmitted": [
+    "physics package",
+    "body proxy",
+    "adaptive density",
+    "OPH",
+    "HairMagic",
+    "SSS",
+    "DLSS",
+    "video recording",
+    "GC repair",
+    "extended diagnostics"
+  ],
+  "runtimeAcceptance": "not performed; separate edition candidate"
+}

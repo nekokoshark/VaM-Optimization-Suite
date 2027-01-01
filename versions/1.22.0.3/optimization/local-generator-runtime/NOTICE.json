@@ -1,0 +1,88 @@
+{
+  "scope": "Windows CPython 3.12 x64 selected asset parsing dependencies only; no audio decoder or game assets. UnityPy MIT, modified AudioClipConverter to load optional audio wrapper lazily. Full license notices in each metadata package.",
+  "packages": [
+    {
+      "name": "archspec",
+      "version": "0.2.6",
+      "licenses": [
+        "archspec-0.2.6.dist-info/LICENSE-APACHE",
+        "archspec-0.2.6.dist-info/LICENSE-MIT",
+        "archspec-0.2.6.dist-info/NOTICE",
+        "archspec/json/LICENSE-APACHE",
+        "archspec/json/LICENSE-MIT",
+        "archspec/json/NOTICE",
+        "archspec/vendor/cpuid/LICENSE"
+      ]
+    },
+    {
+      "name": "astc-encoder-py",
+      "version": "0.1.12",
+      "licenses": [
+        "astc_encoder_py-0.1.12.dist-info/LICENSE"
+      ]
+    },
+    {
+      "name": "attrs",
+      "version": "26.1.0",
+      "licenses": [
+        "attrs-26.1.0.dist-info/licenses/LICENSE"
+      ]
+    },
+    {
+      "name": "brotli",
+      "version": "1.2.0",
+      "licenses": [
+        "brotli-1.2.0.dist-info/licenses/LICENSE"
+      ]
+    },
+    {
+      "name": "etcpak",
+      "version": "0.9.15",
+      "licenses": [
+        "etcpak-0.9.15.dist-info/LICENSE"
+      ]
+    },
+    {
+      "name": "fsspec",
+      "version": "2026.9.0",
+      "licenses": [
+        "fsspec-2026.9.0.dist-info/licenses/LICENSE"
+      ]
+    },
+    {
+      "name": "lz4",
+      "version": "4.4.5",
+      "licenses": [
+        "lz4-4.4.5.dist-info/licenses/LICENSE"
+      ]
+    },
+    {
+      "name": "pillow",
+      "version": "12.3.0",
+      "licenses": [
+        "pillow-12.3.0.dist-info/licenses/LICENSE"
+      ]
+    },
+    {
+      "name": "texture2ddecoder",
+      "version": "1.0.6",
+      "licenses": [
+        "texture2ddecoder-1.0.6.dist-info/LICENSE"
+      ]
+    },
+    {
+      "name": "tpk_ar",
+      "version": "0.2.4",
+      "licenses": [
+        "tpk_ar-0.2.4.dist-info/licenses/LICENSE"
+      ]
+    },
+    {
+      "name": "UnityPy",
+      "version": "1.25.4",
+      "licenses": [
+        "unitypy-1.25.4.dist-info/licenses/LICENSE"
+      ]
+    }
+  ]
+}

@@ -1,14 +1,15 @@
-# VaM Optimization Suite — 1.22.0.13
+﻿# VaM Optimization Suite · VaM 1.22.0.13 / 1.22.0.3
 
-Virt-A-Mate Windows x64 优化套件。**仅目标 VaM 1.22.0.13**，实际游戏文件哈希决定兼容性，不根据安装文件夹名。两套相互独立的安装器可以单独使用；需要叠加时建议先安装优化包，再安装渲染包；卸载顺序相反。当前为 v0.4；各 VR 运行时组合、画质及性能收益仍需跨主机实测。
+**v0.5：同一个安装器支持 1.22.0.13（原有完整路径）与 1.22.0.3（有限兼容版）。03 缺失的性能优化、默认关闭的独立候选和验证边界见 [03 功能兼容矩阵](03-FEATURE-MATRIX.md)。03 旧版本缺少后续官方安全修复，优先使用新版。**
+Virt-A-Mate Windows x64 优化套件。**支持 VaM 1.22.0.13，另提供 1.22.0.3 有限兼容路径**，实际游戏文件哈希决定兼容性，不根据安装文件夹名。两套相互独立的安装器可以单独使用；需要叠加时建议先安装优化包，再安装渲染包；卸载顺序相反。当前为 v0.5；各 VR 运行时组合、画质及性能收益仍需跨主机实测。
 
 ## 图形安装器（推荐）
 
-[直接下载 Windows EXE 安装器 v0.4](https://github.com/nekokoshark/VaM-Optimization-Suite/releases/download/v0.4/VaM-Optimization-Suite-Installer-v0.4.exe)（约 90 MB）。可自行选择游戏根目录、VDXR／PSP SteamVR OpenXR／PICO XR／原生 SteamVR OpenVR，以及基础整合、Performance、VRS、OFXR、BC7；自动处理依赖下载、校验和缓存。安装后在游戏根目录生成对应 BAT。详见 [安装器说明](installer/README.md)及 [v0.4 功能与依赖清单](optimization/FEATURE-DEPENDENCIES.md)。
+[直接下载 Windows EXE 安装器 v0.5](https://github.com/nekokoshark/VaM-Optimization-Suite/releases/download/v0.5/VaM-Optimization-Suite-Installer-v0.5.exe)（约 163 MB）。可自行选择游戏版本和游戏根目录、VDXR／PSP SteamVR OpenXR／PICO XR／原生 SteamVR OpenVR，以及基础整合、Performance、VRS、OFXR、BC7；自动处理依赖下载、校验和缓存。安装后在游戏根目录生成对应 BAT。详见 [安装器说明](installer/README.md)及 [v0.4 功能与依赖清单](optimization/FEATURE-DEPENDENCIES.md)。
 
 ## 批处理方案（高级用户）
 
-前往 [Releases](https://github.com/nekokoshark/VaM-Optimization-Suite/releases) 下载 **VaM-Optimization-Suite-0.4.zip**，解压并退出 VaM。不要把 ZIP 里的脚本直接放到旧游戏再覆盖全部文件。
+前往 [Releases](https://github.com/nekokoshark/VaM-Optimization-Suite/releases) 下载 **VaM-Optimization-Suite-0.5.zip**，解压并退出 VaM。不要把 ZIP 里的脚本直接放到旧游戏再覆盖全部文件。
 
 ### A. 四项优化整合（可独立使用）
 

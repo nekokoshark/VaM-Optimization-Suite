@@ -9,21 +9,26 @@ using System.Reflection;
 using System.Security.Cryptography;
 using System.Text;
 using System.Threading.Tasks;
+using System.Web.Script.Serialization;
 using System.Windows.Forms;
 
 namespace VaMSuiteInstaller {
  static class Program {
-  public const string Version = "0.4";
+  public const string Version = "0.5";
   [STAThread] static int Main(string[] args) {
    if(args.Length==2 && args[0]=="--self-test") {
     try { using(var w=Assembly.GetExecutingAssembly().GetManifestResourceStream("VaMSuite.UpdateWorker.exe")){if(w==null||w.Length==0)throw new InvalidDataException("Embedded update worker missing");} using(var p=new Payload()){p.Verify();foreach(string n in new[]{"radial-overview.png","radial-functions-1.png","radial-functions-2.png","radial-hair.png","keyboard.png","bindings.png","performance-loading.png","performance-cpu.png","performance-hair-lighting.png","performance-hair.png","performance-vr.png"})using(var img=p.ReadGuideImage(n)){if(img.Width<1000||img.Height<700)throw new InvalidDataException("Guide size");}File.WriteAllText(args[1],"PAYLOAD_SELF_TEST_PASS "+p.Count+" entries, all embedded hashes verified; GUIDE_IMAGES_PASS 11",Encoding.UTF8);} return 0; }
     catch(Exception e){File.WriteAllText(args[1],e.ToString());return 1;}
    }
-   if(args.Length==3 && args[0]=="--check-only") {
-    var lines=new List<string>(); try {
-     var job=new Job {Root=args[1],Profile="VDXR",Vrs="auto",Fg=true,Optimize=false,Check=true};
-     job.Execute(x=>lines.Add(x));File.WriteAllLines(args[2],lines.ToArray(),Encoding.UTF8);return 0;
-    } catch(Exception ex){lines.Add(ex.ToString());File.WriteAllLines(args[2],lines.ToArray(),Encoding.UTF8);return 1;}
+   if((args.Length==3 || args.Length==4) && args[0]=="--check-only") {
+    var lines=new List<string>();
+    string version=args.Length==4?args[1]:VersionProfile.V13;
+    int rootIndex=args.Length==4?2:1, logIndex=rootIndex+1;
+    try {
+     var selected=VersionProfile.For(version);
+     var job=new Job {Root=args[rootIndex],GameVersion=version,Profile="VDXR",Vrs=selected.DynamicVrsCertified?"auto":selected.FixedVrsCertified?"fixed":"none",Fg=selected.FgCertified,Optimize=selected.IsLegacy&&selected.OptimizationCertified,Prebuild=selected.PrebuildCertified,Render=selected.RenderCertified||!selected.Certified,Check=true};
+     job.Execute(x=>lines.Add(x));File.WriteAllLines(args[logIndex],lines.ToArray(),Encoding.UTF8);return 0;
+    } catch(Exception ex){lines.Add(ex.ToString());File.WriteAllLines(args[logIndex],lines.ToArray(),Encoding.UTF8);return 1;}
    }
    Application.EnableVisualStyles();Application.SetCompatibleTextRenderingDefault(false);
    if(args.Length==2 && (args[0]=="--preview" || args[0]=="--preview-help" || args[0]=="--preview-guide")){InstallerForm.SavePreview(args[1],args[0]=="--preview-help",args[0]=="--preview-guide");return 0;}
@@ -82,8 +87,87 @@ namespace VaMSuiteInstaller {
   }
   public void Dispose(){zip.Dispose();stream.Dispose();}
  }
+ sealed class VersionProfile {
+  public const string V13="1.22.0.13", V03="1.22.0.3";
+  public readonly string GameVersion,CacheSubdirectory;
+  public readonly bool OptimizationCertified,RenderCertified,FixedVrsCertified,DynamicVrsCertified,FgCertified;
+  public readonly bool PerformanceCertified,Bc7Certified,PrebuildCertified;
+  public bool Certified {get{return OptimizationCertified||RenderCertified;}}
+  public bool IsLegacy {get{return GameVersion==V03;}}
+  // 03 optimization admission is restricted to its independent compatibility package.
+  public bool FullOptimizationCertified {get{return OptimizationCertified&&PerformanceCertified&&Bc7Certified&&PrebuildCertified;}}
+  public const string LegacyCompatibilityLabel="03\u57fa\u7840\u517c\u5bb9\uff08\u975e\u5b8c\u6574\u7248\uff09";
+  VersionProfile(string version,string cache,bool optimizationCertified,bool renderCertified,bool fixedVrsCertified,bool dynamicVrsCertified,bool fgCertified):this(version,cache,optimizationCertified,renderCertified,fixedVrsCertified,dynamicVrsCertified,fgCertified,version==V13&&optimizationCertified,version==V13&&optimizationCertified,version==V13&&optimizationCertified){}
+  VersionProfile(string version,string cache,bool optimizationCertified,bool renderCertified,bool fixedVrsCertified,bool dynamicVrsCertified,bool fgCertified,bool performanceCertified,bool bc7Certified,bool prebuildCertified){
+   if((performanceCertified||bc7Certified||prebuildCertified)&&!optimizationCertified)throw new ArgumentException("Optimization submodule requires its version-specific base package.");
+   if((fixedVrsCertified||dynamicVrsCertified||fgCertified)&&!renderCertified)throw new ArgumentException("Render submodule requires certified route.");
+   if(dynamicVrsCertified&&!fixedVrsCertified)throw new ArgumentException("Dynamic VRS requires a certified fixed fallback.");
+   GameVersion=version;CacheSubdirectory=cache;OptimizationCertified=optimizationCertified;RenderCertified=renderCertified;FixedVrsCertified=fixedVrsCertified;DynamicVrsCertified=dynamicVrsCertified;FgCertified=fgCertified;PerformanceCertified=performanceCertified;Bc7Certified=bc7Certified;PrebuildCertified=prebuildCertified;
+  }
+  public static VersionProfile For(string version){
+   if(version==V13)return new VersionProfile(V13,"",true,true,true,true,true);
+   if(version==V03)return new VersionProfile(V03,V03,true,true,true,true,true,true,true,false);
+   throw new InvalidOperationException("Unsupported VaM version selection: "+(version??"<null>"));
+  }
+  public string PayloadPath(string area){return area+"/"+(GameVersion==V13?"":"versions/"+GameVersion+"/");}
+  public static bool IsDirectPayload(string relative){return !relative.StartsWith("versions/",StringComparison.Ordinal);}
+
+  public string DisplayName {get{
+   if(IsLegacy)return GameVersion+" / "+LegacyCompatibilityLabel+(Certified?"":" (\u4ec5\u68c0\u67e5\uff0c\u672a\u8ba4\u8bc1)");
+   return GameVersion+(OptimizationCertified&&RenderCertified?"":Certified?" (\u90e8\u5206\u8ba4\u8bc1)":" (\u4ec5\u68c0\u67e5\uff0c\u672a\u8ba4\u8bc1)");
+  }}
+  public string StatusReason {get{
+   if(IsLegacy){
+    if(!Certified)return LegacyCompatibilityLabel+"\uff1a\u65e7\u7248\u5b89\u5168\u98ce\u9669\uff0c\u5c1a\u672a\u8ba4\u8bc1\uff0c\u4ec5\u53ef\u53ea\u8bfb\u68c0\u67e5\u3002";
+    if(!OptimizationCertified)return LegacyCompatibilityLabel+"\uff1a\u4ec5\u5f00\u653e\u5df2\u8ba4\u8bc1\u6e32\u67d3\u5b50\u9879\uff0c\u57fa\u7840\u5305\u6682\u4e0d\u53ef\u7528\u3002";
+    return LegacyCompatibilityLabel+"\uff1a\u4ec5\u652f\u6301\u5df2\u9a8c\u8bc1\u7684\u72ec\u7acb\u517c\u5bb9\u6a21\u5757\u53ca\u5b89\u88c5\u8def\u5f84\uff0c\u771f\u5b9e VR \u6027\u80fd\u5c1a\u672a\u5b8c\u6574\u9a8c\u6536\uff0c\u65e7\u7248\u672c\u7f3a\u5c11\u540e\u7eed\u5b98\u65b9\u5b89\u5168\u66f4\u65b0\u3002";
+   }
+   if(OptimizationCertified&&RenderCertified)return "\u5df2\u8ba4\u8bc1\u7248\u672c\uff0c\u4ecd\u4f1a\u6821\u9a8c\u5b9e\u9645\u6587\u4ef6\u7684 SHA-256\u3002";
+   if(RenderCertified)return "\u6e32\u67d3\u6a21\u5757\u5df2\u8ba4\u8bc1\uff0c\u57fa\u7840\u4f18\u5316\u6a21\u5757\u6682\u4e0d\u53ef\u7528\u3002";
+   if(OptimizationCertified)return "\u57fa\u7840\u4f18\u5316\u6a21\u5757\u5df2\u8ba4\u8bc1\uff0c\u6e32\u67d3\u6a21\u5757\u6682\u4e0d\u53ef\u7528\u3002";
+   return "\u5c1a\u672a\u8ba4\u8bc1\uff0c\u4ec5\u53ef\u53ea\u8bfb\u68c0\u67e5\u3002";
+  }}
+  public bool AllowsVrs(string vrs){return vrs=="none"||(vrs=="fixed"&&FixedVrsCertified)||(vrs=="auto"&&DynamicVrsCertified);}
+  public void RequireFeatures(bool optimization,bool performance,bool bc7,bool prebuild,bool render,string vrs,bool fg){
+   if((performance&&!PerformanceCertified)||(bc7&&!Bc7Certified)||(optimization&&prebuild&&!PrebuildCertified))
+    throw new InvalidOperationException(GameVersion+" does not support full Performance, BC7 or full cache prebuild. Use the version-specific basic compatibility package.");
+   if(render&&(!AllowsVrs(vrs)||(fg&&!FgCertified)))
+    throw new InvalidOperationException(GameVersion+" selected VRS/OFXR submodule is not certified.");
+  }
+  bool CheckRestoreRecord(string root,string relative){
+   string path=Path.Combine(root,relative);
+   if(!File.Exists(path))return false;
+   Dictionary<string,object> record;
+   try{record=new JavaScriptSerializer().DeserializeObject(File.ReadAllText(path)) as Dictionary<string,object>;}
+   catch(Exception ex){throw new InvalidDataException("Cannot read restore transaction: "+relative,ex);}
+   if(record==null)throw new InvalidDataException("Invalid restore transaction object: "+relative);
+   object marker;
+   // Only records created by the original 13 installer lack gameVersion.
+   string recorded=record.TryGetValue("gameVersion",out marker)?marker as string:V13;
+   if(recorded!=V13&&recorded!=V03)throw new InvalidDataException("Invalid gameVersion in restore transaction: "+relative);
+   if(recorded!=GameVersion)throw new InvalidOperationException("Restore version conflict: "+relative+" belongs to VaM "+recorded+"; selected VaM "+GameVersion+". Select the recorded version before restoring.");
+   return true;
+  }
+  public void RequireCertified(string root,bool checking,bool restoring,bool optimization,bool render,Action<string> log){
+   if(restoring){
+    bool hasOptimization=CheckRestoreRecord(root,@"VaMSuiteOptimization\state.json");
+    bool hasRender=CheckRestoreRecord(root,@"tools\VaMSuiteRender\transaction.json");
+    if(Certified&&(!hasOptimization||OptimizationCertified)&&(!hasRender||RenderCertified))return;
+   }else if((optimization||render)&&(!optimization||OptimizationCertified)&&(!render||RenderCertified))return;
+   if(checking&&!restoring){
+    log("GAME_VERSION_CHECK "+GameVersion+": read-only fingerprints; no 1.22.0.13 scripts will run.");
+    foreach(string relative in new[]{"VaM.exe","UnityPlayer.dll","VaM_Data/Managed/Assembly-CSharp.dll","Mono/EmbedRuntime/mono.dll","PerformancePatches/SkinMeshPartDLL.dll","VaM_Data/Managed/SteamVR.dll","VaM_Data/Managed/SteamVR_Actions.dll","VaM_Data/Plugins/openvr_api.dll"}){
+     string path=Path.Combine(root,relative.Replace('/',Path.DirectorySeparatorChar));
+     log(relative+" SHA-256: "+(File.Exists(path)?Payload.HashFile(path):"(missing)"));
+    }
+    log("VERSION_NOT_CERTIFIED: a separate "+GameVersion+" candidate is staged, but the selected features have not yet passed release certification. SkinMeshPartDLL is not required by the 03 basic compatibility package.");
+    log("No game, transaction, cache or component files were written.");
+   }
+   throw new InvalidOperationException("VaM "+GameVersion+" \u5df2\u6709\u72ec\u7acb\u9002\u914d\u5019\u9009\uff0c\u4f46\u6240\u9009\u529f\u80fd\u5c1a\u672a\u5b8c\u6210\u6b63\u5f0f\u8ba4\u8bc1\u3002\u672a\u4fee\u6539\u6e38\u620f\u6587\u4ef6\uff0c\u4e0d\u4f1a\u4f7f\u7528 1.22.0.13 \u7684\u5b89\u88c5\u811a\u672c\u3002");
+  }
+ }
  sealed class Job {
-  public string Root,Profile,Vrs;public bool Optimize,Performance,Fg,Bc7,Replace,Restore,Check,Prebuild=true;
+  public string Root,Profile,Vrs,GameVersion=VersionProfile.V13;public bool Optimize,Performance,Fg,Bc7,Replace,Restore,Check,Prebuild=true,Render=true;
   public bool OpenVR {get{return Profile=="SteamVR-OpenVR";}}
   public static string Quote(string s) { // Windows command-line quoting
    var b=new StringBuilder("\"");int slash=0;
@@ -99,16 +183,20 @@ namespace VaMSuiteInstaller {
     p.Start();p.StandardInput.Close();p.BeginOutputReadLine();p.BeginErrorReadLine();while(!p.WaitForExit(15000)){lock(sync){log("HEARTBEAT: "+Path.GetFileName(script)+" still running; transaction in progress.");}}p.WaitForExit();if(p.ExitCode!=0){string detail=String.Join(Environment.NewLine,(errors.Count>0?errors:recent).ToArray());if(detail.Length>1400)detail=detail.Substring(0,1400)+"...";throw new InvalidOperationException(Path.GetFileName(script)+" failed with exit code "+p.ExitCode+Environment.NewLine+Environment.NewLine+detail+Environment.NewLine+"See Run Log for full output.");}}
   }
   public void Execute(Action<string> log){
+   var version=VersionProfile.For(GameVersion);
    Root=Path.GetFullPath(Root);if(!File.Exists(Path.Combine(Root,"VaM.exe")) || !Directory.Exists(Path.Combine(Root,"VaM_Data")))throw new InvalidOperationException("Please select the folder containing VaM.exe and VaM_Data.");
-   if(OpenVR&&Fg)throw new InvalidOperationException("OFXR requires OpenXR");
+   version.RequireCertified(Root,Check,Restore,Optimize||Performance,Render,log);
+   if(!Restore)version.RequireFeatures(Optimize,Performance,Bc7,Prebuild,Render,Vrs,Fg);
+   if(Render&&OpenVR&&Fg)throw new InvalidOperationException("OFXR requires OpenXR");
    string baseDir=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"VaM-Optimization-Suite","Installer",Program.Version);
+   if(version.CacheSubdirectory.Length!=0)baseDir=Path.Combine(baseDir,version.CacheSubdirectory);
    string optCache=Path.Combine(baseDir,"optimization-cache"),renderCache=Path.Combine(baseDir,"render-cache"),work=Path.Combine(baseDir,"work-"+Guid.NewGuid().ToString("N"));
    Directory.CreateDirectory(work);
    using(var payload=new Payload()){
     log("Verifying embedded payload SHA-256...");payload.Verify();
-    payload.Extract(work,"scripts/",x=>true,log);
-    if(Optimize||Restore)payload.Extract(optCache,"optimization-cache/",x=>!Restore||x.StartsWith("VaM_Load_Acceleration_")||x.StartsWith("VaM.Performance-"),log);
-    if(!Restore)payload.Extract(renderCache,"render-cache/",x=> ((Vrs=="auto"&&(x.StartsWith("EyeVRS-")||x.StartsWith("openvr_api-")))||(Vrs=="fixed"&&x.StartsWith("VRPerfKit-"))||(Fg&&x=="OFXR-VRS-V068.zip")),log);
+    payload.Extract(work,version.PayloadPath("scripts"),VersionProfile.IsDirectPayload,log);
+    if(version.OptimizationCertified&&(Optimize||Restore))payload.Extract(optCache,version.PayloadPath("optimization-cache"),x=>VersionProfile.IsDirectPayload(x)&&(!Restore||x.StartsWith("VaM_Load_Acceleration_")||x.StartsWith("VaM.Performance-")),log);
+    if(!Restore&&Render)payload.Extract(renderCache,version.PayloadPath("render-cache"),x=>VersionProfile.IsDirectPayload(x)&&((Vrs=="auto"&&(x.StartsWith("EyeVRS-")||x.StartsWith("openvr_api-")))||(Vrs=="fixed"&&x.StartsWith("VRPerfKit-"))||(Fg&&x=="OFXR-VRS-V068.zip")),log);
    }
    string opt=Path.Combine(work,"optimization","Install-Optimization.ps1"),render=Path.Combine(work,"render","Install-Render.ps1");
    string optProf=OpenVR?"PSP-SteamVR":Profile;
@@ -122,14 +210,17 @@ namespace VaMSuiteInstaller {
    var b=new List<string>{"-VaMRoot",Root,"-CacheRoot",renderCache,"-OnlyProfile",Profile,"-RequireExplicitReplace"};
    if(Check)b.Add("-Check");if(Vrs=="none")b.Add("-NoVRS");if(Vrs=="fixed")b.Add("-FixedOnly");if(!Fg)b.Add("-NoFG");if(Replace&&!Check)b.Add("-ReplaceExisting");
    // Before modifying the core, surface render collisions that need consent.
-   if(!Check&&!Replace){var plan=new List<string>(b);plan.Add("-PlanOnly");RunPS(render,plan,log);}
+   if(Render&&!Check&&!Replace){var plan=new List<string>(b);plan.Add("-PlanOnly");RunPS(render,plan,log);}
    if(!Check)RunPS(Path.Combine(work,"Ensure-Prerequisites.ps1"),new[]{"-CacheRoot",renderCache},log);
    if(Optimize){
     var a=new List<string>{"-Action",Check?"Check":"Install","-GameRoot",Root,"-Profile",optProf,"-PackageDir",optCache};
-    if(Bc7&&!Check)a.Add("-BC7");if(!Prebuild&&!Check)a.Add("-SkipPrebuild");if(!Performance)a.Add("-SkipPerformance");RunPS(opt,a,log);
+    if(!version.PerformanceCertified||!Performance)a.Add("-SkipPerformance");
+    if(!version.PrebuildCertified||(!Prebuild&&!Check))a.Add("-SkipPrebuild");
+    if(version.Bc7Certified&&Bc7&&!Check)a.Add("-BC7");
+    RunPS(opt,a,log);
    }
-   RunPS(render,b,log);
-   log(Check?"Static check finished. No game started.":"Installation finished. Use the new selected runtime launcher in the game root. No game launched.");
+   if(Render)RunPS(render,b,log);
+   log(Check?"Static check finished. No game started.":Render?"Installation finished. Use the new selected runtime launcher in the game root. No game launched.":"Basic compatibility installation finished. No render launcher installed. No game launched.");
   }
  }
 }

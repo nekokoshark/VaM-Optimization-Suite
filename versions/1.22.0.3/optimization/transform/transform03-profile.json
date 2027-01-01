@@ -1,0 +1,31 @@
+{
+  "schema": 1,
+  "version": "1.22.0.3",
+  "status": "exact_abi_static_and_native_fixture_verified_gameplay_pending",
+  "certified": false,
+  "defaultEnabled": false,
+  "unity": "29a6b8bc7f71da08556d4f8a35d257f90d09d0d83b9f28b7df5bef3b5efb534b",
+  "unityDiskModified": false,
+  "originalJob": "7d576f1a437799c8f5e36d1fcdba58ff202370622196d3048329e7d681b9acaa",
+  "reconstructedImage": "d3a6774fab268980b486c594dcf1693691604284346a0ead35b91ce28f7af064",
+  "nativeHelper": "b366d81eda3b72f3f3e50058cec44bb9363b4b81f28f1015d7522300e89634fc",
+  "files": {
+    "Aery.Transform03.dll": "d16272ac8735246392cbb6368c27b79916630479114a12b333950154e924b95a",
+    "SpanNative.dll.disabled": "b366d81eda3b72f3f3e50058cec44bb9363b4b81f28f1015d7522300e89634fc",
+    "source/SpanNative.c": "a44e3670e66ddaf6d1bf9071b813eab2af6f0824cee877dbf44e5e4a0c3ad554",
+    "source/SpanImage03.cs": "cb5a01e634f4be201358fb1ab39a232c1806f7aee8ade7007c6857f0a4d49238",
+    "source/Transform03Plugin.cs": "c100db0a88da14c6592c9c996fb8311a02156770c6bc01e43ddb0352a19ad3d9",
+    "source/SpanTemplate.bin": "0a595f6820b0682289b23d45960bccd3d1c666f8476a5ac219cc4f5dd6e959ee",
+    "source/SpanImageFixture.cs": "2a9d62c7d129a232adbd2e6289ee11931da53e445d5b903696f343dc0148d83a",
+    "source/native_control_test.c": "a042fe3adb7cbb2e4033f37d521e18d5bee8f52e80c22130931c1b5bb6412cb1"
+  },
+  "runtimeAcceptance": false,
+  "fixture": [
+    "full 520-byte unique job match",
+    "three unwind ranges and normalized chained metadata exact",
+    "unique registration callback and 96-byte normalized instruction sequence exact",
+    "six named registration strings identify five validated handle globals",
+    "native control fixture four worker threads and 400 switches exact outputs and rollback",
+    "C# local reconstruction exact hash; rejects 13"
+  ]
+}
