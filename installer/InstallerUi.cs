@@ -1,5 +1,6 @@
 ﻿using System;
 using System.Drawing;
+using System.Diagnostics;
 using System.Drawing.Drawing2D;
 using System.Drawing.Imaging;
 using System.IO;
@@ -59,7 +60,8 @@ namespace VaMSuiteInstaller {
  }
  sealed class InstallerForm:Form{
   TextBox root,log;ComboBox profile,vrs,gameVersion;CheckBox opt,perf,fg,bc7,replace,prebuild;RoseButton browse,install,check,restore;
-  Label status,summary,sideStatus,versionHint,renderHint;Panel content,configHost,logHost,helpHost,legacyHelpHost,coreHeading,optRow,perfRow,prebuildRow,bc7Row;GuidePane guideHost;RoseCard rootCard,coreCard,renderCard;
+  Label status,summary,sideStatus,versionHint,renderHint,progressTitle,progressDetail,progressElapsed;ProgressBar operationProgress;
+  readonly InstallerProgressState progressState=new InstallerProgressState();readonly Stopwatch workClock=new Stopwatch();readonly System.Windows.Forms.Timer progressTimer=new System.Windows.Forms.Timer{Interval=1000};Panel content,configHost,logHost,helpHost,legacyHelpHost,coreHeading,optRow,perfRow,prebuildRow,bc7Row;GuidePane guideHost;RoseCard rootCard,coreCard,renderCard;
   RoseButton nSetup,nCore,nRender,nHelp,nGuide,nPerfGuide,nLog;bool busy=false,preview=false,switchingVersion=false;
   int priorVersionIndex=0;
   sealed class ModuleSelection {public bool Opt,Perf,Bc7,Prebuild,Fg,Replace;public string Vrs;}
@@ -189,8 +191,9 @@ namespace VaMSuiteInstaller {
    guideHost=new GuidePane();content.Controls.Add(guideHost);
    // Log page
    logHost=new Panel{Dock=DockStyle.Fill,BackColor=Theme.Page,Visible=false};content.Controls.Add(logHost);
-   var lg=Grid(2,1);Rows(lg,65,0);lg.Controls.Add(Heading("运行日志","自动解包、依赖检查、组件安装和恢复过程均显示在这里。"),0,0);
-   var lc=new RoseCard{Dock=DockStyle.Fill,BackColor=Theme.White};log=new TextBox{Dock=DockStyle.Fill,Multiline=true,ScrollBars=ScrollBars.Both,WordWrap=false,ReadOnly=true,Font=new Font("Consolas",10),BorderStyle=BorderStyle.None,BackColor=Theme.White,ForeColor=Theme.Text};lc.Controls.Add(log);lg.Controls.Add(lc,0,1);logHost.Controls.Add(lg);
+   var lg=Grid(3,1);Rows(lg,65,124,0);lg.Controls.Add(Heading("安装进度与运行日志","当前步骤、真实缓存进度及完整技术日志均显示在这里。"),0,0);
+   var progressCard=new RoseCard{Dock=DockStyle.Fill,Margin=new Padding(0,0,0,10)};var pg=Grid(3,1);Rows(pg,24,22,0);var pgHeader=Grid(1,2);Cols(pgHeader,0,180);progressTitle=FillLabel("等待开始",11,true,Theme.Deep);progressElapsed=FillLabel("",9,false,Theme.Muted);progressElapsed.TextAlign=ContentAlignment.MiddleRight;pgHeader.Controls.Add(progressTitle,0,0);pgHeader.Controls.Add(progressElapsed,1,0);pg.Controls.Add(pgHeader,0,0);operationProgress=new ProgressBar{Dock=DockStyle.Fill,Margin=new Padding(0,3,0,0),Minimum=0,Maximum=100,Style=ProgressBarStyle.Continuous,MarqueeAnimationSpeed=30};pg.Controls.Add(operationProgress,0,1);progressDetail=FillLabel("选择安装、检查或恢复后显示实际进度。",9,false,Theme.Text);progressDetail.TextAlign=ContentAlignment.MiddleLeft;pg.Controls.Add(progressDetail,0,2);progressCard.Controls.Add(pg);lg.Controls.Add(progressCard,0,1);progressTimer.Tick+=(a,b2)=>RenderProgress();FormClosed+=(a,b2)=>progressTimer.Dispose();
+   var lc=new RoseCard{Dock=DockStyle.Fill,BackColor=Theme.White};log=new TextBox{Dock=DockStyle.Fill,Multiline=true,ScrollBars=ScrollBars.Both,WordWrap=false,ReadOnly=true,Font=new Font("Consolas",10),BorderStyle=BorderStyle.None,BackColor=Theme.White,ForeColor=Theme.Text};lc.Controls.Add(log);lg.Controls.Add(lc,0,2);logHost.Controls.Add(lg);
    // Footer
    var foot=Grid(1,2);Cols(foot,0,434);foot.BackColor=Theme.White;foot.Padding=new Padding(20,12,20,12);frame.Controls.Add(foot,0,2);
    var state=new Panel{Dock=DockStyle.Fill,Margin=Padding.Empty,BackColor=Theme.White};summary=FillLabel("",11,true);status=FillLabel("就绪 · 先选游戏根目录",9,false,Theme.Muted);summary.Dock=DockStyle.None;status.Dock=DockStyle.None;state.Controls.Add(summary);state.Controls.Add(status);state.Resize+=(a,b)=>{summary.SetBounds(0,3,state.Width,25);status.SetBounds(0,30,state.Width,20);};foot.Controls.Add(state,0,0);
@@ -279,17 +282,18 @@ namespace VaMSuiteInstaller {
    string choice=parts.Count==0?"仅运行环境":String.Join("  +  ",parts.ToArray());
    summary.Text=selected.IsLegacy?VersionProfile.LegacyCompatibilityLabel+" / "+choice:choice;
   }
-  void WriteLog(string line){if(IsDisposed)return;if(InvokeRequired){BeginInvoke(new Action<string>(WriteLog),line);return;}log.AppendText(line+Environment.NewLine);if(busy && (line.StartsWith("STAGE ")||line.StartsWith("WORKER_")||line.StartsWith("CACHE_COMMIT_PROGRESS")||line.StartsWith("RESTORE_PROGRESS")||line.StartsWith("HEARTBEAT")))status.Text=line.Length>100?line.Substring(0,100):line;}
+  void RenderProgress(){progressTitle.Text=progressState.Stage;progressDetail.Text=progressState.Detail;progressElapsed.Text="已耗时 "+InstallerProgressState.Duration((long)workClock.Elapsed.TotalSeconds);operationProgress.Style=progressState.Percent.HasValue?ProgressBarStyle.Continuous:ProgressBarStyle.Marquee;if(progressState.Percent.HasValue)operationProgress.Value=progressState.Percent.Value;status.Text=progressState.Stage+(progressState.Percent.HasValue?" · "+progressState.Percent.Value+"%":"")+" · "+InstallerProgressState.Duration((long)workClock.Elapsed.TotalSeconds);}
+  void WriteLog(string line){if(IsDisposed)return;if(InvokeRequired){BeginInvoke(new Action<string>(WriteLog),line);return;}log.AppendText(line+Environment.NewLine);if(busy&&workClock.IsRunning&&progressState.Apply(line))RenderProgress();}
   async void Start(bool checking,bool restoring){
    if(busy)return;
    if(!SelectedVersion.Certified&&(!checking||restoring))return;
    if(String.IsNullOrWhiteSpace(root.Text)){ShowConfig(rootCard,nSetup);MessageBox.Show("请选择 VaM 根目录",Text);return;}
    if(!checking){var prompt=restoring?"恢复本套件的已记录事务？":"对所选 VaM 目录安装所选功能？请先退出游戏。";if(!restoring&&replace.Checked&&SelectedVersion.RenderCertified)prompt+="\n\n已勾选备份并替换冲突的渲染文件。原有 VR 补丁可能暂时被替换，可通过恢复原文件还原。";if(SelectedVersion.IsLegacy&&!restoring)prompt+="\n\n03\u4e3a\u6709\u9650\u517c\u5bb9\u7248\uff1b\u65e7\u7248\u7f3a\u5c11\u540e\u7eed\u5b98\u65b9\u5b89\u5168\u4fee\u590d\u3002\u5b8c\u6574\u591a\u706f\u6bdb\u53d1\u3001\u76ae\u80a4\u539f\u751f\u52a0\u901f\u3001\u7b2c\u4e09\u65b9\u6bdb\u53d1\u548c\u5168\u91cf\u9884\u6784\u5efa\u672a\u5b89\u88c5\u3002";if(MessageBox.Show(prompt,Text,MessageBoxButtons.YesNo)!=DialogResult.Yes)return;}
    var job=BuildJob(checking,restoring);
-   busy=true;log.Clear();status.Text="执行中 · 请勿退出";SetControls(false);ShowPage(logHost,nLog);
-   try{await Task.Run(()=>job.Execute(WriteLog));status.Text="完成 · 请查看日志";MessageBox.Show(status.Text,Text);}
-   catch(Exception ex){WriteLog(ex.ToString());status.Text="失败 / 未完成 · 请查看日志";MessageBox.Show(this,InstallerErrorText.Describe(ex),checking?"环境检查未完成":restoring?"恢复未完成":"安装未完成",MessageBoxButtons.OK,MessageBoxIcon.Warning);}
-   finally{busy=false;SetControls(true);}
+   string operation=checking?"环境检查":restoring?"恢复":"安装";busy=true;log.Clear();progressState.Reset();workClock.Restart();progressTimer.Start();RenderProgress();SetControls(false);ShowPage(logHost,nLog);
+   try{await Task.Run(()=>job.Execute(WriteLog));progressTimer.Stop();workClock.Stop();progressState.Finish(true,operation);RenderProgress();MessageBox.Show(this,operation+"已完成！\n"+progressState.Detail,Text,MessageBoxButtons.OK,MessageBoxIcon.Information);}
+   catch(Exception ex){WriteLog(ex.ToString());progressTimer.Stop();workClock.Stop();progressState.Finish(false,operation);RenderProgress();MessageBox.Show(this,InstallerErrorText.Describe(ex),operation+"未完成",MessageBoxButtons.OK,MessageBoxIcon.Warning);}
+   finally{progressTimer.Stop();workClock.Stop();busy=false;SetControls(true);}
   }
   Job BuildJob(bool checking,bool restoring){
    var selected=SelectedVersion;

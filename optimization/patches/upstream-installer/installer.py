@@ -682,7 +682,19 @@ def command(argv: list[str], allow_keep: bool = False) -> subprocess.CompletedPr
 def convert_bc7(cache: Path, tx: Transaction, work: Path) -> dict:
     compatibility = str(APP / 'tools/Bc7Compat.exe'); tool = str(APP / 'tools/texconv.exe')
     count = skipped = saved = 0
-    for data in cache.rglob('*_C.vamcache'):
+    started = last_report = time.monotonic()
+    paths = list(cache.rglob('*_C.vamcache'))
+    total = len(paths)
+    print(f'BC7_PROGRESS processed=0 total={total} converted=0 elapsedSeconds=0', flush=True)
+    def progress_paths():
+        nonlocal last_report
+        for processed, data in enumerate(paths, 1):
+            yield data  # Resume only after the candidate succeeded or was intentionally skipped.
+            now = time.monotonic()
+            if processed == total or now - last_report >= 0.2:
+                print(f'BC7_PROGRESS processed={processed} total={total} converted={count} elapsedSeconds={max(0, int(now-started))}', flush=True)
+                last_report = now
+    for data in progress_paths():
         # Never scan backup files, or other named textures/normal/mask caches.
         if 'VaMMemory' in data.relative_to(cache).parts: continue
         meta = Path(str(data) + 'meta')

@@ -138,7 +138,17 @@ def main():
         if json.loads(journal.read_text('utf-8')).get('status')=='installing':raise RuntimeError('Restore unfinished transaction first')
     folder=transactions/(time.strftime('%Y%m%d-%H%M%S')+'-'+str(os.getpid()));folder.mkdir();state=dict(root=str(root),status='installing',entries=[]);save_state(folder,state)
     total=count=0
-    for data in paths:
+    started=last_report=time.monotonic(); path_count=len(paths)
+    print(f'BC7_PROGRESS processed=0 total={path_count} converted=0 elapsedSeconds=0',flush=True)
+    def progress_paths():
+        nonlocal last_report
+        for processed,data in enumerate(paths,1):
+            yield data  # No progress is credited for a failed/aborted candidate.
+            now=time.monotonic()
+            if processed<path_count and now-last_report>=0.2:
+                print(f'BC7_PROGRESS processed={processed} total={path_count} converted={count} elapsedSeconds={max(0,int(now-started))}',flush=True)
+                last_report=now
+    for data in progress_paths():
         meta=Path(str(data)+'meta');inside(data,root);inside(meta,root)
         if not meta.is_file():continue
         game_stopped()
@@ -146,5 +156,8 @@ def main():
             pair=convert_pair(data,meta,Path(temp),args.cli,args.texconv)
             if pair is None:continue
             payload,metadata,saved=pair;commit_pair(root,folder,state,[(data,payload),(meta,metadata)]);count+=1;total+=saved
-    state['status']='complete';save_state(folder,state);print('BC7_03_CONVERT_PASS',count,total,folder)
+    state['status']='complete';save_state(folder,state)
+    if path_count:
+        print(f'BC7_PROGRESS processed={path_count} total={path_count} converted={count} elapsedSeconds={max(0,int(time.monotonic()-started))}',flush=True)
+    print('BC7_03_CONVERT_PASS',count,total,folder)
 if __name__=='__main__':main()

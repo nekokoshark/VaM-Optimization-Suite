@@ -62,33 +62,109 @@ function Test-ConfigFormatEquivalent([string]$Path,[string]$Expected) {
         return $false
     } finally { $hash.Dispose() }
 }
+# The mutable-config exception is restricted to the one exact path in a normal transaction.
+$mutableConfig = 'BepInEx/config/vam.performance.unified.cfg'
+function Assert-NoReparse([string]$Path) {
+    $walk = [IO.Path]::GetFullPath($Path)
+    while ($walk) {
+        $item = Get-Item -LiteralPath $walk -Force -ErrorAction SilentlyContinue
+        if ($item -and ($item.Attributes -band [IO.FileAttributes]::ReparsePoint)) {
+            throw "TARGET_NOT_REGULAR_FILE $walk"
+        }
+        $parent = Split-Path -Parent $walk
+        if (-not $parent -or $parent -eq $walk) { break }
+        $walk = $parent
+    }
+}
+function Assert-ConfigRow($row,[string]$path) {
+    if ($row.after -notmatch '^[a-fA-F0-9]{64}$' -or
+        ($null -ne $row.before -and $row.before -notmatch '^[a-fA-F0-9]{64}$') -or
+        $row.backup -cne ('files/' + $mutableConfig)) { throw "RESTORE_CONFLICT $($row.path)" }
+    Assert-NoReparse $path
+    if (Test-Path -LiteralPath $path -PathType Container) { throw "TARGET_NOT_REGULAR_FILE $path" }
+    Assert-NoReparse (Join-Path $folder 'state.json')
+    if ($null -ne $row.before) { Assert-NoReparse (Child $folder $row.backup) }
+}
+function Preserve-ModifiedConfig([string]$Path,[string]$Expected) {
+    Stopped
+    Assert-NoReparse $Path
+    if ((Digest $Path) -ne $Expected) { throw "RESTORE_CONFLICT $mutableConfig" }
+    $saveDir = Child $folder 'user-config-backups'
+    Assert-NoReparse $saveDir
+    if (-not (Test-Path -LiteralPath $saveDir -PathType Container)) {
+        New-Item -ItemType Directory -Path $saveDir | Out-Null
+    }
+    Assert-NoReparse $saveDir
+    $name = 'vam.performance.unified.' + (Get-Date -Format 'yyyyMMdd-HHmmss') + '-' + $Expected + '-' + [guid]::NewGuid().ToString('N') + '.cfg'
+    $copy = Child $saveDir $name
+    # File.Copy(false) will never overwrite a previous recovery copy.
+    [IO.File]::Copy($Path,$copy,$false)
+    if ((Digest $copy) -ne $Expected -or (Digest $Path) -ne $Expected) {
+        throw "USER_CONFIG_BACKUP_HASH_MISMATCH $copy"
+    }
+    Write-Output "RESTORE_USER_CONFIG_SAVED $copy"
+    Write-Output "RESTORE_USER_CONFIG_SHA256 $Expected"
+}
 function Restore-State {
     if ([IO.Path]::GetFullPath($state.game) -ne $root) { throw 'BACKUP_GAME_ROOT_MISMATCH' }
-    # Validate the whole transaction before restoring its first file.
+    if ($state.status -notin @('installing','installed','restoring','restored')) { throw 'RESTORE_CONFLICT invalid transaction status' }
+    $preserve = $null
+    $missingConfig = $null
+    $seen = @{}
+    # Validate the whole transaction before creating any extra copy or restoring its first file.
     foreach ($row in @($state.entries)) {
         $path = Child $root $row.path
+        if ($seen.ContainsKey($path)) { throw "RESTORE_CONFLICT duplicate $($row.path)" }
+        $seen[$path] = $true
+        Assert-NoReparse $path
+        if (Test-Path -LiteralPath $path -PathType Container) { throw "TARGET_NOT_REGULAR_FILE $path" }
+        if ($null -ne $row.before) { Assert-NoReparse (Child $folder $row.backup) }
+        $config = $row.path -ceq $mutableConfig
+        if ($config) { Assert-ConfigRow $row $path }
         $actual = Digest $path
+        if ($state.status -eq 'restored' -and $actual -ne $row.before) { throw "RESTORE_CONFLICT $($row.path)" }
         if ($actual -ne $row.before -and $actual -ne $row.after) {
-            if ($row.path -ne 'BepInEx/config/vam.performance.unified.cfg' -or
-                ((Get-Item -LiteralPath $path -Force -ErrorAction SilentlyContinue).Attributes -band [IO.FileAttributes]::ReparsePoint) -or
-                -not ((Test-ConfigFormatEquivalent $path $row.before) -or (Test-ConfigFormatEquivalent $path $row.after))) {
-                throw "RESTORE_CONFLICT $($row.path)"
+            if (-not $config) { throw "RESTORE_CONFLICT $($row.path)" }
+            if ($null -eq $actual) {
+                # The user may have renamed the cfg away. Restore the verified original, without touching the renamed file.
+                $missingConfig = $path
+            } else {
+                $preserve = [pscustomobject]@{path=$path;hash=$actual}
+                if ((Test-ConfigFormatEquivalent $path $row.before) -or (Test-ConfigFormatEquivalent $path $row.after)) {
+                    Write-Output "RESTORE_CONFIG_FORMAT_EQUIVALENT $($row.path)"
+                }
             }
-            Write-Output "RESTORE_CONFIG_FORMAT_EQUIVALENT $($row.path)"
         }
         if ($null -ne $row.before -and (Digest (Child $folder $row.backup)) -ne $row.before) {
             throw "BACKUP_HASH_MISMATCH $($row.path)"
         }
     }
+    # Preserve current bytes before any removal/copy. An interrupted run may leave an extra unique
+    # copy; retry remains safe, and the original journal and original backup are never overwritten.
+    if ($preserve) { Preserve-ModifiedConfig $preserve.path $preserve.hash }
     $count = 0
     $rows = @($state.entries)
     [array]::Reverse($rows)
     foreach ($row in $rows) {
         $path = Child $root $row.path
+        Assert-NoReparse $path
+        if (Test-Path -LiteralPath $path -PathType Container) { throw "TARGET_NOT_REGULAR_FILE $path" }
+        if ($row.path -ceq $mutableConfig) { Assert-ConfigRow $row $path }
         if ((Digest $path) -eq $row.before) { continue }
         Stopped
+        $actual = Digest $path
+        if ($actual -eq $row.before) { continue }
+        # Recheck against the verified preflight/copy; do not overwrite a late change.
+        if ($actual -ne $row.after -and
+            (-not $preserve -or $path -ne $preserve.path -or $actual -ne $preserve.hash) -and
+            ($path -ne $missingConfig -or $null -ne $actual)) { throw "RESTORE_CONFLICT $($row.path)" }
         if ($null -eq $row.before) { Remove-Item -LiteralPath $path }
-        else { Copy-Item -LiteralPath (Child $folder $row.backup) -Destination $path -Force }
+        else {
+            $backup = Child $folder $row.backup
+            Assert-NoReparse $backup
+            if ((Digest $backup) -ne $row.before) { throw "BACKUP_HASH_MISMATCH $($row.path)" }
+            Copy-Item -LiteralPath $backup -Destination $path -Force
+        }
         if ((Digest $path) -ne $row.before) { throw "RESTORE_HASH_MISMATCH $($row.path)" }
         $count++
     }

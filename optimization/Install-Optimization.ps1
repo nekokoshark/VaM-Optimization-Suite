@@ -122,6 +122,7 @@ function Resolve-RecordedBackups($State){
  if($adopted){Save-Suite $State}
 }
 function Invoke-Acc([string]$Mode){
+ Write-Output $(if($Mode -eq 'install'){'SUITE_STAGE base'}else{'SUITE_STAGE restore-base'})
  $args1=@((Join-Path $acc 'VaMAcceleration\tools\installer.py'),$Mode,'--root',$root)
  if($Mode -eq 'install'){
   if(-not $BC7){$args1+='--no-bc7'}
@@ -136,6 +137,7 @@ function Invoke-Acc([string]$Mode){
  if($LASTEXITCODE -ne 0){throw "Acceleration $Mode failed ($LASTEXITCODE). See upstream log."}
 }
 function Invoke-Perf([string]$Mode,[string]$Backup){
+ Write-Output $(if($Mode -eq 'Install'){'SUITE_STAGE performance'}else{'SUITE_STAGE restore-performance'})
  $args1=@('-NoProfile','-ExecutionPolicy','RemoteSigned','-File',(Join-Path $perf 'tools\Install-Performance.ps1'),'-Action',$Mode,'-GameRoot',$root)
  if($Backup){$args1+=@('-BackupPath',$Backup)}
  & powershell.exe @args1

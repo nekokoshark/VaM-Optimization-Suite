@@ -14,7 +14,7 @@ using System.Windows.Forms;
 
 namespace VaMSuiteInstaller {
  static class Program {
-  public const string Version = "0.5.1";
+  public const string Version = "0.5.2";
   [STAThread] static int Main(string[] args) {
    if(args.Length==2 && args[0]=="--self-test") {
     try { using(var w=Assembly.GetExecutingAssembly().GetManifestResourceStream("VaMSuite.UpdateWorker.exe")){if(w==null||w.Length==0)throw new InvalidDataException("Embedded update worker missing");} using(var p=new Payload()){p.Verify();foreach(string n in new[]{"radial-overview.png","radial-functions-1.png","radial-functions-2.png","radial-hair.png","keyboard.png","bindings.png","performance-loading.png","performance-cpu.png","performance-hair-lighting.png","performance-hair.png","performance-vr.png"})using(var img=p.ReadGuideImage(n)){if(img.Width<1000||img.Height<700)throw new InvalidDataException("Guide size");}File.WriteAllText(args[1],"PAYLOAD_SELF_TEST_PASS "+p.Count+" entries, all embedded hashes verified; GUIDE_IMAGES_PASS 11",Encoding.UTF8);} return 0; }
@@ -179,8 +179,8 @@ namespace VaMSuiteInstaller {
    var all=new List<string>{"-NoProfile","-NonInteractive","-ExecutionPolicy","RemoteSigned","-File",script};all.AddRange(args);
    psi.Arguments=String.Join(" ",all.Select(Quote));psi.UseShellExecute=false;psi.CreateNoWindow=true;psi.RedirectStandardOutput=true;psi.RedirectStandardError=true;psi.RedirectStandardInput=true;
    psi.EnvironmentVariables["PSModulePath"]=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.System),@"WindowsPowerShell\v1.0\Modules")+";"+Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles),@"WindowsPowerShell\Modules");
-   psi.WorkingDirectory=Path.GetDirectoryName(script);var errors=new Queue<string>();var recent=new Queue<string>();var sync=new object();Action<Queue<string>,string> capture=(q,line)=>{if(line==null)return;lock(sync){if(q.Count>=12)q.Dequeue();q.Enqueue(line);log(line);}};using(var p=new Process()){p.StartInfo=psi;p.OutputDataReceived+=(s,e)=>capture(recent,e.Data);p.ErrorDataReceived+=(s,e)=>capture(errors,e.Data);
-    p.Start();p.StandardInput.Close();p.BeginOutputReadLine();p.BeginErrorReadLine();while(!p.WaitForExit(15000)){lock(sync){log("HEARTBEAT: "+Path.GetFileName(script)+" still running; transaction in progress.");}}p.WaitForExit();if(p.ExitCode!=0){string detail=String.Join(Environment.NewLine,(errors.Count>0?errors:recent).ToArray());if(detail.Length>1400)detail=detail.Substring(0,1400)+"...";throw new InvalidOperationException(Path.GetFileName(script)+" failed with exit code "+p.ExitCode+Environment.NewLine+Environment.NewLine+detail+Environment.NewLine+"See Run Log for full output.");}}
+   psi.WorkingDirectory=Path.GetDirectoryName(script);var errors=new Queue<string>();var recent=new Queue<string>();var causes=new Queue<string>();var sync=new object();Action<Queue<string>,string> capture=(q,line)=>{if(line==null)return;lock(sync){if(q.Count>=12)q.Dequeue();q.Enqueue(line);if(line.StartsWith("INSTALLER_ERROR ",StringComparison.Ordinal)||line.StartsWith("FAILURE_ROLLBACK_ERROR ",StringComparison.Ordinal)){if(causes.Count>=4)causes.Dequeue();causes.Enqueue(line);}log(line);}};using(var p=new Process()){p.StartInfo=psi;p.OutputDataReceived+=(s,e)=>capture(recent,e.Data);p.ErrorDataReceived+=(s,e)=>capture(errors,e.Data);
+    p.Start();p.StandardInput.Close();p.BeginOutputReadLine();p.BeginErrorReadLine();while(!p.WaitForExit(15000)){lock(sync){log("HEARTBEAT: "+Path.GetFileName(script)+" still running; transaction in progress.");}}p.WaitForExit();if(p.ExitCode!=0){string detail=String.Join(Environment.NewLine,(errors.Count>0?errors:recent).ToArray());if(detail.Length>1400)detail=detail.Substring(0,1400)+"...";if(causes.Count>0){string cause=String.Join(Environment.NewLine,causes.ToArray());if(cause.Length>1400)cause=cause.Substring(0,1400)+"...";detail=cause+Environment.NewLine+Environment.NewLine+detail;}throw new InvalidOperationException(Path.GetFileName(script)+" failed with exit code "+p.ExitCode+Environment.NewLine+Environment.NewLine+detail+Environment.NewLine+"See Run Log for full output.");}}
   }
   public void Execute(Action<string> log){
    var version=VersionProfile.For(GameVersion);
@@ -193,7 +193,7 @@ namespace VaMSuiteInstaller {
    string optCache=Path.Combine(baseDir,"optimization-cache"),renderCache=Path.Combine(baseDir,"render-cache"),work=Path.Combine(baseDir,"work-"+Guid.NewGuid().ToString("N"));
    Directory.CreateDirectory(work);
    using(var payload=new Payload()){
-    log("Verifying embedded payload SHA-256...");payload.Verify();
+    log("SUITE_STAGE verify");log("Verifying embedded payload SHA-256...");payload.Verify();
     payload.Extract(work,version.PayloadPath("scripts"),VersionProfile.IsDirectPayload,log);
     if(version.OptimizationCertified&&(Optimize||Restore))payload.Extract(optCache,version.PayloadPath("optimization-cache"),x=>VersionProfile.IsDirectPayload(x)&&(!Restore||x.StartsWith("VaM_Load_Acceleration_")||x.StartsWith("VaM.Performance-")),log);
     if(!Restore&&Render)payload.Extract(renderCache,version.PayloadPath("render-cache"),x=>VersionProfile.IsDirectPayload(x)&&((Vrs=="auto"&&(x.StartsWith("EyeVRS-")||x.StartsWith("openvr_api-")))||(Vrs=="fixed"&&x.StartsWith("VRPerfKit-"))||(Fg&&x=="OFXR-VRS-V068.zip")),log);
@@ -202,24 +202,24 @@ namespace VaMSuiteInstaller {
    string optProf=OpenVR?"PSP-SteamVR":Profile;
    if(Restore){
     string txn=Path.Combine(Root,"tools","VaMSuiteRender","transaction.json");
-    if(File.Exists(txn))RunPS(Path.Combine(work,"render","Restore-Render.ps1"),new[]{"-VaMRoot",Root},log);
+    if(File.Exists(txn)){log("SUITE_STAGE restore-render");RunPS(Path.Combine(work,"render","Restore-Render.ps1"),new[]{"-VaMRoot",Root},log);}
     string state=Path.Combine(Root,"VaMSuiteOptimization","state.json");
-    if(File.Exists(state))RunPS(opt,new[]{"-Action","Restore","-GameRoot",Root,"-Profile",optProf,"-PackageDir",optCache},log);
-    log("Restore complete for the recorded suite transactions. Unrelated files retained.");return;
+    if(File.Exists(state)){log("SUITE_STAGE restore-optimization");RunPS(opt,new[]{"-Action","Restore","-GameRoot",Root,"-Profile",optProf,"-PackageDir",optCache},log);}
+    log("SUITE_STAGE finalize");log("Restore complete for the recorded suite transactions. Unrelated files retained.");return;
    }
    var b=new List<string>{"-VaMRoot",Root,"-CacheRoot",renderCache,"-OnlyProfile",Profile,"-RequireExplicitReplace"};
    if(Check)b.Add("-Check");if(Vrs=="none")b.Add("-NoVRS");if(Vrs=="fixed")b.Add("-FixedOnly");if(!Fg)b.Add("-NoFG");if(Replace&&!Check)b.Add("-ReplaceExisting");
    // Before modifying the core, surface render collisions that need consent.
-   if(Render&&!Check&&!Replace){var plan=new List<string>(b);plan.Add("-PlanOnly");RunPS(render,plan,log);}
-   if(!Check)RunPS(Path.Combine(work,"Ensure-Prerequisites.ps1"),new[]{"-CacheRoot",renderCache},log);
+   if(Render&&!Check&&!Replace){log("SUITE_STAGE preflight");var plan=new List<string>(b);plan.Add("-PlanOnly");RunPS(render,plan,log);}
+   if(!Check){log("SUITE_STAGE prerequisites");RunPS(Path.Combine(work,"Ensure-Prerequisites.ps1"),new[]{"-CacheRoot",renderCache},log);}
    if(Optimize){
-    var a=new List<string>{"-Action",Check?"Check":"Install","-GameRoot",Root,"-Profile",optProf,"-PackageDir",optCache};
+    log("SUITE_STAGE optimization");var a=new List<string>{"-Action",Check?"Check":"Install","-GameRoot",Root,"-Profile",optProf,"-PackageDir",optCache};
     if(!version.PerformanceCertified||!Performance)a.Add("-SkipPerformance");
     if(!version.PrebuildCertified||(!Prebuild&&!Check))a.Add("-SkipPrebuild");
     if(version.Bc7Certified&&Bc7&&!Check)a.Add("-BC7");
     RunPS(opt,a,log);
    }
-   if(Render)RunPS(render,b,log);
+   if(Render){log("SUITE_STAGE render");RunPS(render,b,log);}log("SUITE_STAGE finalize");
    log(Check?"Static check finished. No game started.":Render?"Installation finished. Use the new selected runtime launcher in the game root. No game launched.":"Basic compatibility installation finished. No render launcher installed. No game launched.");
   }
  }
