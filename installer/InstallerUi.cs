@@ -228,6 +228,7 @@ namespace VaMSuiteInstaller {
    switchingVersion=true;
    try{
     if(report.Base!=EnvironmentReport.Available)opt.Checked=report.Base==EnvironmentReport.Installed;
+    else if(report.UiOnly)opt.Checked=true;
     if(report.Performance!=EnvironmentReport.Available)perf.Checked=report.Performance==EnvironmentReport.Installed;
     if(report.Cache!=EnvironmentReport.Available)prebuild.Checked=false;
     if(report.Bc7!=EnvironmentReport.Available)bc7.Checked=false;
@@ -323,6 +324,8 @@ namespace VaMSuiteInstaller {
   void UpdateSummary(){
    if(summary==null)return;var selected=SelectedVersion;versionHint.Text=selected.StatusReason;
    if(!selected.Certified){summary.Text=(selected.IsLegacy?VersionProfile.LegacyCompatibilityLabel:"VaM "+selected.GameVersion)+" / 仅可检查";return;}
+   if(environment!=null&&environment.Fixes==EnvironmentReport.Available){summary.Text="\u5df2\u5b89\u88c5 / \u53ef\u66f4\u65b0\u517c\u5bb9\u4fee\u590d";return;}
+   if(environment!=null&&environment.UiOnly){summary.Text="通用功能兼容模式 / "+EnvironmentReport.Label(environment.Base);return;}
    var parts=new System.Collections.Generic.List<string>();
    if(selected.OptimizationCertified&&opt.Checked)parts.Add(selected.IsLegacy?"基础包":"基础优化");
    if(selected.PerformanceCertified&&perf.Checked&&opt.Checked)parts.Add("Performance");
@@ -340,27 +343,22 @@ namespace VaMSuiteInstaller {
    if(!checking&&!restoring&&environment==null){CheckEnvironment();return;}
    if(String.IsNullOrWhiteSpace(root.Text)){ShowConfig(rootCard,nSetup);MessageBox.Show("请选择 VaM 根目录",Text);return;}
    var job=BuildJob(checking,restoring);
-   if(!restoring&&job.Optimize&&(job.UnknownPreserved03||job.UnknownPreserved13||job.UnknownMono)){
-    string msg="检测到游戏核心或 Mono 与已知版本不同。\n\n可使用通用功能兼容模式：保留现有 Assembly-CSharp 和 Mono，不需要原版备份。自动检查圆盘、键盘及相关功能所需接口；个别不兼容的功能将停用。此模式不安装补帧、VRS、GC 或原生性能补丁。\n\n是否继续使用通用功能兼容模式？";
-    if(MessageBox.Show(this,msg,"通用功能兼容模式",MessageBoxButtons.YesNo,MessageBoxIcon.Warning,MessageBoxDefaultButton.Button2)!=DialogResult.Yes)return;
-    job.UiOnly=true;job.PreserveCore=false;job.Render=false;job.Fg=false;job.NativeFg=false;job.Performance=false;job.Bc7=false;job.Prebuild=false;
+   if(!checking&&!restoring&&job.FixesOnly&&MessageBox.Show(this,"\u4ec5\u66f4\u65b0\u5df2\u5b89\u88c5\u57fa\u7840\u529f\u80fd\u7684 Keybindings / ZIP64 \u517c\u5bb9\u6027\u4fee\u590d\uff0c\u4e0d\u66ff\u6362\u539f\u6709\u4f18\u5316\u6216\u6e32\u67d3\u6587\u4ef6\u3002\u662f\u5426\u7ee7\u7eed\uff1f",Text,MessageBoxButtons.YesNo,MessageBoxIcon.Question,MessageBoxDefaultButton.Button2)!=DialogResult.Yes)return;
+   if(!restoring&&job.Optimize){
+    bool unknownCore=job.UnknownPreserved03||job.UnknownPreserved13,unknownMono=job.UnknownMono;
+    if(environment!=null&&environment.UiOnly&&!unknownCore&&!unknownMono){ResetEnvironment();CheckEnvironment();return;}
+    if(unknownCore||unknownMono){
+     string msg=InstallerErrorText.CoreCompatibilityChoice(job.GameVersion,unknownCore,unknownMono)+
+      "\r\n\r\n选“是”：继续通用功能兼容模式。选“否”：返回，先恢复原文件，再安装完整功能。";
+     if(MessageBox.Show(this,msg,"核心文件不匹配：选择安装方式",MessageBoxButtons.YesNo,MessageBoxIcon.Warning,MessageBoxDefaultButton.Button2)!=DialogResult.Yes)return;
+     job.UiOnly=true;job.PreserveCore=false;job.Render=false;job.Fg=false;job.NativeFg=false;job.Performance=false;job.Bc7=false;job.Prebuild=false;
+    }
    }
 
-   if(!restoring&&!job.UiOnly&&job.Optimize&&job.GameVersion==VersionProfile.V03&&job.UnknownPreserved03){
-    {
-     if(MessageBox.Show(this,"\u68c0\u6d4b\u5230 03 \u6e38\u620f\u6838\u5fc3\u5df2\u4fee\u6539\u3002\u662f\u5426\u4f7f\u7528\u4fdd\u7559\u6838\u5fc3\u7684\u517c\u5bb9\u6a21\u5f0f\uff1f\n\u4ec5\u5b89\u88c5\u901a\u8fc7\u68c0\u67e5\u7684\u5185\u5b58\u6a21\u5757\uff0c\u4e0d\u4f1a\u66ff\u6362 Assembly-CSharp \u6216 Mono\uff0c\u4e0d\u5b89\u88c5\u5706\u76d8\u3001VRS\u3001FG \u6216\u539f\u751f\u6027\u80fd\u8865\u4e01\u3002","\u4fdd\u7559\u6838\u5fc3\u517c\u5bb9\u5b89\u88c5",MessageBoxButtons.YesNo,MessageBoxIcon.Warning,MessageBoxDefaultButton.Button2)!=DialogResult.Yes)return;
-     job.PreserveCore=true;prebuild.Checked=true;
-    }
-    job.Render=false;job.Fg=false;job.NativeFg=false;job.Performance=false;job.Bc7=false;job.Prebuild=false;
-   }
-   if(!restoring&&!job.UiOnly&&job.Optimize&&job.GameVersion==VersionProfile.V13&&job.UnknownPreserved13){
-    if(MessageBox.Show(this,"\u68c0\u6d4b\u5230 13 \u6e38\u620f\u6838\u5fc3\u5df2\u4fee\u6539\u3002\u662f\u5426\u4f7f\u7528\u4fdd\u7559\u6838\u5fc3\u7684\u517c\u5bb9\u6a21\u5f0f\uff1f\n\u4ec5\u5b89\u88c5\u901a\u8fc7\u68c0\u67e5\u7684\u5185\u5b58\u6a21\u5757\uff0c\u4e0d\u66ff\u6362 Assembly-CSharp \u6216 Mono\uff0c\u4e0d\u542f\u7528\u5706\u76d8\u3001VRS\u3001FG\u3001\u539f\u751f\u76ae\u80a4\u6216 GC \u4fee\u6539\u3002","\u4fdd\u7559\u6838\u5fc3\u517c\u5bb9\u5b89\u88c5",MessageBoxButtons.YesNo,MessageBoxIcon.Warning,MessageBoxDefaultButton.Button2)!=DialogResult.Yes)return;
-    job.PreserveCore=true;job.Render=false;job.Fg=false;job.NativeFg=false;job.Performance=false;job.Bc7=false;job.Prebuild=false;
-   }
    if(!restoring&&job.PreserveCore&&job.Optimize){job.Performance=false;job.Prebuild=false;}
 
    if(!checking&&!restoring&&job.Render){try{routeHint.Text=RenderRoutePolicy.Inventory(root.Text);if(RenderRoutePolicy.HasRecord(root.Text)){if(MessageBox.Show(this,RenderRoutePolicy.AppendConfirmation(root.Text,job.Profile),"追加运行路线",MessageBoxButtons.YesNo,MessageBoxIcon.Question,MessageBoxDefaultButton.Button2)!=DialogResult.Yes)return;job.AddCompatibleRoute=true;job.Optimize=false;job.Performance=false;job.Bc7=false;job.Prebuild=false;}}catch(Exception ex){MessageBox.Show(this,InstallerErrorText.Describe(ex),"无法检查运行路线",MessageBoxButtons.OK,MessageBoxIcon.Warning);return;}}
-   if(!checking&&!job.AddCompatibleRoute){var prompt=restoring?"恢复本套件的已记录事务？":"对所选 VaM 目录安装所选功能？请先退出游戏。";if(!restoring&&job.Render)prompt+=RenderRoutePolicy.Confirmation(job.Profile);if(!restoring&&replace.Checked&&SelectedVersion.RenderCertified)prompt+="\n\n已勾选备份并替换冲突的渲染文件。原有 VR 补丁可能暂时被替换，可通过恢复原文件还原。";if(SelectedVersion.IsLegacy&&!restoring)prompt+="\n\n03\u4e3a\u6709\u9650\u517c\u5bb9\u7248\uff1b\u65e7\u7248\u7f3a\u5c11\u540e\u7eed\u5b98\u65b9\u5b89\u5168\u4fee\u590d\u3002\u5b8c\u6574\u591a\u706f\u6bdb\u53d1\u3001\u76ae\u80a4\u539f\u751f\u52a0\u901f\u3001\u7b2c\u4e09\u65b9\u6bdb\u53d1\u548c\u5168\u91cf\u9884\u6784\u5efa\u672a\u5b89\u88c5\u3002";if(MessageBox.Show(this,prompt,Text,MessageBoxButtons.YesNo,restoring?MessageBoxIcon.Question:MessageBoxIcon.Warning,MessageBoxDefaultButton.Button2)!=DialogResult.Yes)return;}
+   if(!checking&&!job.AddCompatibleRoute&&!job.FixesOnly){var prompt=restoring?"恢复本套件的已记录事务？":"对所选 VaM 目录安装所选功能？请先退出游戏。";if(!restoring&&job.Render)prompt+=RenderRoutePolicy.Confirmation(job.Profile);if(!restoring&&replace.Checked&&SelectedVersion.RenderCertified)prompt+="\n\n已勾选备份并替换冲突的渲染文件。原有 VR 补丁可能暂时被替换，可通过恢复原文件还原。";if(SelectedVersion.IsLegacy&&!restoring)prompt+="\n\n03\u4e3a\u6709\u9650\u517c\u5bb9\u7248\uff1b\u65e7\u7248\u7f3a\u5c11\u540e\u7eed\u5b98\u65b9\u5b89\u5168\u4fee\u590d\u3002\u5b8c\u6574\u591a\u706f\u6bdb\u53d1\u3001\u76ae\u80a4\u539f\u751f\u52a0\u901f\u3001\u7b2c\u4e09\u65b9\u6bdb\u53d1\u548c\u5168\u91cf\u9884\u6784\u5efa\u672a\u5b89\u88c5\u3002";if(MessageBox.Show(this,prompt,Text,MessageBoxButtons.YesNo,restoring?MessageBoxIcon.Question:MessageBoxIcon.Warning,MessageBoxDefaultButton.Button2)!=DialogResult.Yes)return;}
    if(!restoring&&!job.AddCompatibleRoute&&job.Optimize&&!job.PreserveCore&&!job.UiOnly){
     try{
      var recovery=CoreRecovery.Inspect(job.Root,job.GameVersion);
@@ -386,6 +384,7 @@ namespace VaMSuiteInstaller {
   }
   Job BuildJob(bool checking,bool restoring){
    var selected=SelectedVersion;
+   if(!checking&&!restoring&&environment!=null&&environment.Fixes==EnvironmentReport.Available)return new Job{Root=root.Text,GameVersion=selected.GameVersion,Profile=new[]{"VDXR","PSP-SteamVR","PICOXR","SteamVR-OpenVR"}[profile.SelectedIndex],Vrs="none",Render=false,Optimize=false,Prebuild=false,FixesOnly=true};
    return new Job{Root=root.Text,GameVersion=selected.GameVersion,Profile=new[]{"VDXR","PSP-SteamVR","PICOXR","SteamVR-OpenVR"}[profile.SelectedIndex],Vrs=SelectedVrsCode,Optimize=selected.OptimizationCertified&&opt.Checked&&(environment==null||environment.Base==EnvironmentReport.Available),Performance=selected.PerformanceCertified&&perf.Checked&&opt.Checked&&(environment==null||environment.Performance==EnvironmentReport.Available),Render=(selected.RenderCertified||!selected.Certified)&&(environment==null||environment.Render==EnvironmentReport.Available),Fg=selected.FgCertified&&fg.Checked&&profile.SelectedIndex!=3&&(environment==null||environment.Fg==EnvironmentReport.Available),NativeFg=NativeFgAvailable&&fg.Checked&&(environment==null||environment.Fg==EnvironmentReport.Available),Bc7=selected.Bc7Certified&&bc7.Checked&&(environment==null||environment.Bc7==EnvironmentReport.Available),Prebuild=selected.PrebuildCertified&&prebuild.Checked&&(environment==null||environment.Cache==EnvironmentReport.Available),PreserveCore=selected.IsLegacy&&opt.Checked&&prebuild.Checked&&(environment==null||environment.Cache==EnvironmentReport.Available),Replace=selected.RenderCertified&&replace.Checked,Check=checking,Restore=restoring};
   }
   void SetControls(bool enabled){
@@ -404,7 +403,7 @@ namespace VaMSuiteInstaller {
     vrs.Enabled=render&&environment.Vrs==EnvironmentReport.Available;replace.Enabled=render&&!environment.UiOnly;
     fg.Enabled=render&&environment.Fg==EnvironmentReport.Available;
     MarkEnvironment();
-    install.Enabled=installable&&(environment.Base==EnvironmentReport.Available&&opt.Checked||environment.Render==EnvironmentReport.Available);
+    install.Enabled=installable&&(environment.Base==EnvironmentReport.Available&&opt.Checked||environment.Render==EnvironmentReport.Available||environment.Fixes==EnvironmentReport.Available);
    }
   }
   protected override bool ShowWithoutActivation{get{return preview||base.ShowWithoutActivation;}}

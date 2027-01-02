@@ -7,10 +7,10 @@ using System.Web.Script.Serialization;
 namespace VaMSuiteInstaller {
  sealed class EnvironmentReport {
   public const int Blocked=0, Available=1, Installed=2;
-  public int Base, Performance, Cache, Bc7, Render, Vrs, Fg;
+  public int Base, Performance, Cache, Bc7, Render, Vrs, Fg, Fixes;
   public bool UiOnly;
   public string Mode, Detail;
-  public bool HasInstall {get{return Base==Available||Render==Available;}}
+  public bool HasInstall {get{return Base==Available||Render==Available||Fixes==Available;}}
   public static string Label(int state){return state==Installed?"已安装":state==Available?"可安装":"不可安装";}
   public string Summary(){return "基础功能："+Label(Base)+"\r\nPerformance："+Label(Performance)+"\r\n预构建缓存："+Label(Cache)+"\r\nBC7 缓存："+Label(Bc7)+"\r\n运行路线："+Label(Render)+"\r\nVRS："+Label(Vrs)+"\r\n补帧："+Label(Fg)+"\r\n\r\n"+Detail;}
  }
@@ -43,8 +43,7 @@ namespace VaMSuiteInstaller {
    var render=Record(root,@"tools\VaMSuiteRender\transaction.json");
    bool unknownCore=j.UnknownPreserved03||j.UnknownPreserved13,unknownMono=j.UnknownMono;
    bool unknown=unknownCore||unknownMono;
-   if(unknownCore)d.Add("Assembly-CSharp.dll 与已验证版本不匹配。");
-   if(unknownMono)d.Add("Mono/EmbedRuntime/mono.dll 与已验证版本不匹配。");
+   if(unknown){d.Add(InstallerErrorText.CoreCompatibilityChoice(j.GameVersion,unknownCore,unknownMono));r.Mode="none";}
    if(Active(core)||Active(ui)){
     bool only=Active(ui);
     var state=only?ui:core;
@@ -59,11 +58,11 @@ namespace VaMSuiteInstaller {
      else d.Add(rel+"：已有记录但检查未通过。请先恢复原文件。\r\n"+error);
     }
    }else{
-    var c=Copy(j);c.Optimize=true;c.UiOnly=unknown;
+    var c=Copy(j);c.Optimize=true;c.UiOnly=unknown;r.UiOnly=unknown;
     var error=Check(c,log);
     if(error==null){
      r.Base=EnvironmentReport.Available;r.UiOnly=unknown;
-     if(unknown){d.Add("现有核心和 Mono 可走通用功能兼容模式，不需要原版备份。完整性能、缓存和渲染优化暂不安装；若要完整优化，请先使用官方同版本核心。");}
+     if(unknown){d.Add("兼容检查已通过：返回功能选择页后，安装器已勾选通用功能兼容模式，不兼容项已停用。点击安装并确认即可；如需完整优化，先恢复原文件再重新检查。");}
      else{
       if(v.PerformanceCertified){var pc=Copy(j);pc.Optimize=true;pc.Performance=true;string pe=Check(pc,log);if(pe==null)r.Performance=EnvironmentReport.Available;else d.Add("Performance：\r\n"+pe);}
       r.Cache=v.PrebuildCertified?EnvironmentReport.Available:EnvironmentReport.Blocked;
@@ -71,6 +70,21 @@ namespace VaMSuiteInstaller {
       if(!v.PrebuildCertified)d.Add("当前版本尚未开放完整预构建缓存。");
      }
     } else d.Add("基础功能：\r\n"+error);
+   }
+   if(r.Base==EnvironmentReport.Installed&&!r.UiOnly&&j.GameVersion==VersionProfile.V13){
+    var memory=Path.Combine(root,@"BepInEx\plugins\VaMMemory\VaM.Memory.dll");
+    var q3=Path.Combine(root,@"BepInEx\plugins\Quest3TriggerUI\Quest3TriggerUI.payload.dll.disabled");
+    var perf=Path.Combine(root,@"BepInEx\plugins\VaM.Performance\VaM.Performance.dll");
+    if(File.Exists(memory)&&Payload.HashFile(memory).Equals("5c6722e179ccb9e2912d2c90fc6c758b16bdb5d5b9fb61a33dfd65b0d6e29b62",StringComparison.OrdinalIgnoreCase)
+      ||File.Exists(q3)&&new[]{"23b7dd38e5c512595740fe2d809647c842893891d2ca3ea8dfe394f2a61a3435","665595086a1d7631dc8f4dc9e90ec01ab88037630cf58e6ef601713a4eed49b8"}.Contains(Payload.HashFile(q3),StringComparer.OrdinalIgnoreCase)
+      ||File.Exists(perf)&&Payload.HashFile(perf).Equals("4dbca56df1725f0979eafa7e7dfd4a6960cab6efeeb2b170b1d6924dd8d678f5",StringComparison.OrdinalIgnoreCase))
+     d.Add("v0.5.6 的完整 13 功能更新需先使用新版安装器的“恢复原文件”，再重新检查并安装；不会直接覆盖旧事务中的 DLL。Keybindings / ZIP64 独立修复可在兼容检查通过后单独追加。");
+   }
+   if(r.Base==EnvironmentReport.Installed){
+    var fixes=Copy(j);fixes.FixesOnly=true;
+    string fe=Check(fixes,log);
+    if(fe==null&&fixes.FixesPending>0){r.Fixes=EnvironmentReport.Available;d.Add("\u53ef\u66f4\u65b0 "+fixes.FixesPending+" \u9879\u517c\u5bb9\u6027\u4fee\u590d\uff1a\u65e0\u9700\u91cd\u88c5\u539f\u6709\u6a21\u5757\uff0c\u70b9\u51fb\u5b89\u88c5\u5373\u53ef\u66f4\u65b0\u3002");}
+    else if(fe!=null)d.Add(fe);
    }
    if(unknown||r.UiOnly||Active(ui)){
     d.Add("VRS、补帧及原生渲染：当前通用兼容模式不安装这些模块。保留现有 VR 入口。");

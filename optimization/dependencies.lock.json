@@ -32,7 +32,7 @@
       "VaM_Data/Managed/Assembly-CSharp.dll": "2440172dcd4fc5bf71b677fc464cc26d7ea0e8d5289209c37217f7870df6875c",
       "Mono/EmbedRuntime/mono.dll": "4829439127752424c4ee6d42c3e379337e125a470df51492ae2493455a336201",
       "PerformancePatches/SkinMeshPartDLL.dll": "651908b5dccb5923ab4075dd4375ff6fa103e03fcac7d2d4e23e6a638911865e",
-      "BepInEx/plugins/VaM.Performance/VaM.Performance.dll": "4dbca56df1725f0979eafa7e7dfd4a6960cab6efeeb2b170b1d6924dd8d678f5",
+      "BepInEx/plugins/VaM.Performance/VaM.Performance.dll": "4f615246f760e23ddc808e47aa8a20b83c5f340a1cb01db341feb48af48995fe",
       "Custom/Scripts/DiorBear/GPUToolsOptimized/gputoolsoptimized.assetbundle": "a5912d1729b85eda8db5ef0e37ae1fb498151ef4b8dde3d5978a14807087a8ff"
     },
     "accelerationPayload": {
@@ -243,21 +243,21 @@
     },
     "targetGameVersion": "1.22.0.13",
     "quest3Compatibility": {
-      "revision": "4.6.356-full-uiassist-r7-skin-textures",
+      "revision": "4.6.356-full-uiassist-r7-skin-textures-scene-lifecycle-r1",
       "path": "BepInEx/plugins/Quest3TriggerUI/Quest3TriggerUI.payload.dll.disabled",
       "file": "patches/quest3-skin-texture-r7/Quest3TriggerUI.payload.dll.disabled",
       "baseSha256": "cf6a8572fca70e276d7708a31b9313bc764283ad21c7c387486fad8875a82c39",
-      "sha256": "23b7dd38e5c512595740fe2d809647c842893891d2ca3ea8dfe394f2a61a3435",
+      "sha256": "cdce53d1fff1f0904992fad21c5d94fab2451371e76e9a01d8a3c71096221dec",
       "localBaseVersion": "4.6.356",
       "localBaseSha256": "0ab94afba00dd7902882b632f35c17aada924b2e99a6005192d299f5f2e137df",
       "previousOverlaySha256": "87fb15578019642320c935647d94b369e9905d29a1620ad8c2491074a79b6677"
     },
     "memoryCompatibility": {
-      "revision": "1.8.26-idle-gc-bounded-r1",
+      "revision": "1.8.26-idle-gc-bounded-r1-scene-lifecycle-r1",
       "path": "BepInEx/plugins/VaMMemory/VaM.Memory.dll",
       "file": "patches/memory-idle-gc/VaM.Memory.dll",
       "baseSha256": "5533222292db19c8cb0b8a5d8cb66de70e5a6ada31559341ae807a4c8e91b47a",
-      "sha256": "5c6722e179ccb9e2912d2c90fc6c758b16bdb5d5b9fb61a33dfd65b0d6e29b62"
+      "sha256": "b22ce7572013920a85c382395ef916ef0cddb063acc790d9ff5148481f4f57f1"
     },
     "textureCacheWarm": {
       "revision": "native-cache-warm-0.1.0",
@@ -266,12 +266,12 @@
       "sha256": "ec1d8f0ecb14cd81b5c21833ba460d36f53d44949dca6875f469d7ff79958376"
     },
     "hairProduction": {
-      "revision": "20261231-dense-onepass-hair-modes",
+      "revision": "20270102-dense-onepass-hair-modes-scene-lifecycle-r1",
       "files": [
         {
           "file": "patches/hair-production-v04/VaM.Performance.dll",
           "path": "BepInEx/plugins/VaM.Performance/VaM.Performance.dll",
-          "sha256": "4dbca56df1725f0979eafa7e7dfd4a6960cab6efeeb2b170b1d6924dd8d678f5",
+          "sha256": "4f615246f760e23ddc808e47aa8a20b83c5f340a1cb01db341feb48af48995fe",
           "owner": "performance",
           "feature": "Native multi-light hair + AA compatibility",
           "baseSha256": "39cf3a3d8a974c4c54520f1aae2cb2a52a9879728afdc38f4c0bb95a6b46f590"
@@ -286,10 +286,10 @@
         {
           "file": "patches/hair-production-v04/Quest3TriggerUI.payload.dll.disabled",
           "path": "BepInEx/plugins/Quest3TriggerUI/Quest3TriggerUI.payload.dll.disabled",
-          "sha256": "665595086a1d7631dc8f4dc9e90ec01ab88037630cf58e6ef601713a4eed49b8",
+          "sha256": "0f75834b30df2e22441f7c539d0a1bc8b28c4ec60917dcd736f9ec1ea2f7afa2",
           "owner": "acceleration",
           "feature": "Hair radial menu",
-          "baseSha256": "23b7dd38e5c512595740fe2d809647c842893891d2ca3ea8dfe394f2a61a3435"
+          "baseSha256": "cdce53d1fff1f0904992fad21c5d94fab2451371e76e9a01d8a3c71096221dec"
         },
         {
           "file": "patches/hair-production-v04/Aery.HairMagic.SharedHost.dll",
@@ -387,6 +387,35 @@
         {
           "file": "ui-only/UiOnly-source.zip",
           "sha256": "44f028e71dadd9b4dc4c8e4dadd7c383e835c7a7cb34deb0a7b55df105d380fb"
+        }
+      ]
+    },
+    "commonCompatibilityFixes": {
+      "scope": "03/13; exact loader/API contracts; independent owned-file journal",
+      "files": [
+        {
+          "file": "compat-fixes/Aery.VaM.KeybindingsCompatibility.dll",
+          "sha256": "8356d508718135da4a33eb33c1a786be7dfee83148a4c14640406fdf2b6b6b46"
+        },
+        {
+          "file": "compat-fixes/Aery.VaM.Zip64Compat.Patcher.dll",
+          "sha256": "1d4fe24967950e01ea44b66297528d6c492671baa515161afd561369e7ccbcbe"
+        },
+        {
+          "file": "compat-fixes/Install-CommonFixes.ps1",
+          "sha256": "f272e147faa26dd721c8b3dee5246e756dc3f62f57cc4c02d4bc9d3cae1fc09d"
+        },
+        {
+          "file": "compat-fixes/KeybindingsCompatibility.cs",
+          "sha256": "b47bc636e52ea835012a85c5387707cb3652c32fd9cbe495b7318571bdd5741d"
+        },
+        {
+          "file": "compat-fixes/Zip64CompatPatcher.cs",
+          "sha256": "79e9ce4152d997eac2a7965ce3a6f64e2293e91427a13e809fd2e11963630fc2"
+        },
+        {
+          "file": "compat-fixes/Zip64Guard.cs",
+          "sha256": "aaca842ef1a384f5429eff7715d2bb0b3bf05db7928b82a418e3f51523e4ae0e"
         }
       ]
     }

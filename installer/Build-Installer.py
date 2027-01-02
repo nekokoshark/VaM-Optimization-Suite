@@ -147,6 +147,10 @@ def main():
   files.append((HERE/'guide'/name,'guide/'+name))
  files.append((HERE/'Ensure-Prerequisites.ps1','scripts/Ensure-Prerequisites.ps1'))
  versioned_locked_file(ROOT/'render','native68/Native68-Minimum13Append.zip','85cab25d46e86a9382043e1d209cf1f9e5237f86aeb9ef305850a9118fd0e4a4','scripts/render/',files)
+ for artifact in opt['commonCompatibilityFixes']['files']:
+  checked=[]
+  versioned_locked_file(ROOT/'optimization',artifact['file'],artifact['sha256'],'scripts/optimization/',checked)
+  if not any(dest==checked[0][1] for _,dest in files):files.extend(checked)
  collect_version03(files,cache)
  names=set()
  for p,n in files:
@@ -163,7 +167,7 @@ def main():
  if not csc.exists():raise RuntimeError('Microsoft .NET Framework C# compiler missing')
  worker=out/'VaMSuite.UpdateWorker.exe'
  subprocess.run([str(csc),'/nologo','/codepage:65001','/target:winexe','/platform:x64','/optimize+','/r:System.dll','/r:System.Windows.Forms.dll','/out:'+str(worker),str(HERE/'InstallerUpdateWorker.cs')],check=True)
- exe=out/'VaM-Optimization-Suite-Installer-v0.5.5.exe'
+ exe=out/'VaM-Optimization-Suite-Installer-v0.5.6.exe'
  opts=['/nologo','/codepage:65001','/target:winexe','/platform:x64','/optimize+','/r:System.dll','/r:System.Core.dll','/r:System.Drawing.dll','/r:System.Windows.Forms.dll','/r:System.IO.Compression.dll','/r:System.IO.Compression.FileSystem.dll','/r:System.Web.Extensions.dll','/resource:'+str(payload)+',VaMSuite.Payload.zip','/resource:'+str(worker)+',VaMSuite.UpdateWorker.exe','/out:'+str(exe),str(HERE/'Installer.cs'),str(HERE/'InstallerUi.cs'),str(HERE/'InstallerUpdater.cs'),str(HERE/'GuidePane.cs'),str(HERE/'InstallerErrorText.cs'),str(HERE/'InstallerProgressState.cs'),str(HERE/'RenderRoutePolicy.cs'),str(HERE/'DependencyCheck.cs'),str(HERE/'CoreRecovery.cs'),str(HERE/'EnvironmentProbe.cs')]
  subprocess.run([str(csc)]+opts,check=True)
  report=out/'installer-self-test.txt'

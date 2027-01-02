@@ -26,6 +26,15 @@ namespace VaMSuiteInstaller {
   static string Hint(string reason,string action) {
    return "原因："+reason+"\r\n\r\n解决办法："+action+"\r\n\r\n完整错误和文件路径请查看运行日志。";
   }
+  // Shared wording for the preflight report, confirmation, and fallback error.
+  public static string CoreCompatibilityChoice(string version,bool core,bool mono) {
+   string selected=String.IsNullOrWhiteSpace(version)?"当前选中的 VaM 版本":("VaM "+version);
+   string files=(core?@"VaM_Data\Managed\Assembly-CSharp.dll":"")+(core&&mono?"\r\n":"")+(mono?@"Mono\EmbedRuntime\mono.dll":"");
+   return "下列文件与 "+selected+" 的已知校验值不符：\r\n"+files+
+    "\r\n\r\n可选两种处理方式："+
+    "\r\n1. 完整安装：先备份您的修改，用官方更新工具恢复对应版本的原文件，再打开安装器运行环境检查，安装该版本支持的全部功能。"+
+    "\r\n2. 保留修改：选择通用功能兼容模式。核心文件不替换，检查通过后可安装圆盘、键盘和兼容的控件等功能；不兼容项自动禁用。当前模式不安装 Performance、GC、BC7、预构建、VRS 或补帧。若接口兼容性检查未通过，兼容模式也会停止，不绕过校验。";
+  }
   static string RenderConflictFiles(string t) {
    const string marker="Conflicts:";
    int pos=t.IndexOf(marker,StringComparison.OrdinalIgnoreCase);
@@ -67,6 +76,13 @@ namespace VaMSuiteInstaller {
    if(Has(t,"GAME_RUNNING","PROCESS_PATH_UNAVAILABLE","exit VaM","close VaM","Close all VaM","Close this VaM instance","Target VaM is running","Cannot identify VaM process","Cannot identify running VaM","Unable to identify active VaM","VaM process path unavailable","Cannot determine path of running VaM"))return Hint("VaM 仍在运行，或安装器无法确认运行进程是否占用了目标文件。","先保存场景并正常退出 VaM，以及同一目录的 VaMSteamVR/VaMOpenXR；确认任务管理器中相关进程已退出后重试。");
    if(Has(t,"Please select the folder containing VaM.exe","Select the VaM root containing VaM.exe","Select the folder containing VaM.exe","VAM_EXE_MISSING","ASSEMBLY_CSHARP_MISSING","VaM.exe not found","Target VaM.exe missing","VaM_Data\\Plugins\\openvr_api.dll"))return Hint("没有找到完整的 VaM 游戏目录，或关键游戏文件缺失。","请选择同时包含 VaM.exe 和 VaM_Data 的游戏根目录，而不是 AddonPackages、BepInEx 或安装器所在目录。若关键文件缺失，请先使用官方工具修复游戏。");
    if(Has(t,"VERSION_NOT_CERTIFIED","has not been certified","尚未完成正式认证","selected VRS/OFXR submodule is not certified","does not support full Performance, BC7 or full cache prebuild","Unsupported VaM version selection","Selected 03 extension is absent"))return Hint("所选游戏版本或功能组合目前不在该安装器的兼容范围内。","确认版本选择无误，关闭尚未支持的功能，仅安装界面明确开放的兼容模块，或者使用支持该功能的官方游戏版本及新版安装器。");
+   // An unknown core or Mono is not the same as choosing the wrong Unity engine.
+   bool core=Has(t,"Unsupported 03 core","Unknown 03 game core","Assembly-CSharp.dll is not one of the supported","Unexpected official 1.22.0.3 assembly hash","UI core contract missing","Unexpected core assembly identity")||Has(t,"Unsupported game base")&&Has(t,"Assembly-CSharp.dll");
+   bool mono=Has(t,"Unknown Mono build","unknown Mono runtime","Mono runtime missing required original exports")||Has(t,"Unsupported game base")&&Has(t,"mono.dll");
+   if(core||mono){
+    string version=Has(t,"1.22.0.3","Unknown 03","Unsupported 03","Preserve03")?"1.22.0.3":Has(t,"1.22.0.13","Preserve13")?"1.22.0.13":null;
+    return Hint("游戏核心文件校验值不匹配，不能直接进行完整安装。",CoreCompatibilityChoice(version,core,mono)+"\r\n\r\n返回安装器主页，点击“环境检查”，如兼容检查通过，勾选“通用功能兼容模式”即可安装。");
+   }
    if(Has(t,"Unsupported game base","Unsupported game build","Unsupported UnityPlayer build","Unsupported 03 core","UNITY_VERSION_MISMATCH","Unknown 03 game core","Unknown Mono build","does not match the verified 1.22.0.3 reference","UnityPlayer does not match","Assembly-CSharp.dll is not one of the supported","Requires genuine original 1.22.0.3","Unexpected official 1.22.0.3 assembly hash"))return Hint("游戏核心的文件校验值与所选版本的已知原版或兼容版不同。可能选错版本，或核心曾被其他补丁修改。","先确认 VaM 的准确版本和根目录。如果装过其他优化，先用其恢复工具回退；必要时通过官方工具修复原版文件，然后重新检查。不要用另一版本的 DLL 覆盖。");
    if(Has(t,"DOORSTOP_CONFIG_CONFLICT","Unknown managed Mono.Cecil","Pre-existing managed Cecil modification","Pre-existing BepInEx/doorstop file","Existing differing component","Pre-existing candidate file","Pre-existing file not owned","Untracked existing module","Existing untracked Transform03 config","Shared-file conflict","TARGET_CHANGED_BEFORE_WRITE"))return Hint("游戏中已有其他组件或配置，与本套件预期文件不同，不能安全自动接管。","查看日志确定具体组件，备份后使用原组件的卸载或恢复方式处理，或换到干净的同版本目录。不要为通过检查而直接删除 DLL 或配置。");
    if(Has(t,"External cache","external/shared caches","cache inside the selected 03 game root","unknown BC7 conversion folder","BC7 transaction root","BC7 03")||Has(t,"keep its guard and transaction"))return Hint("BC7 转换路径或恢复记录不符合要求，或缓存转换未成功。","03 仅支持当前游戏根目录内的缓存。若已经执行过转换，先保留 BC7 加载保护、缓存备份和事务记录，使用对应的恢复方式处理后再卸载；不需要 BC7 时取消该选项。");

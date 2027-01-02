@@ -1,11 +1,13 @@
 # VaM Optimization Suite · VaM 1.22.0.13 / 1.22.0.3
 
-**v0.5.4：同一个安装器支持 1.22.0.13（原有完整路径）与 1.22.0.3（有限兼容版）。03 缺失的性能优化、默认关闭的独立候选和验证边界见 [03 功能兼容矩阵](03-FEATURE-MATRIX.md)。03 旧版本缺少后续官方安全修复，优先使用新版。**
-Virt-A-Mate Windows x64 优化套件。**支持 VaM 1.22.0.13，另提供 1.22.0.3 有限兼容路径**，实际游戏文件哈希决定兼容性，不根据安装文件夹名。同一安装器内按版本选择优化与渲染功能；03 的可用范围以兼容矩阵为准。当前为 v0.5.4；各 VR 运行时组合、画质及性能收益仍需跨主机实测。
+[English](README.en.md)
+
+**v0.5.6：同一个安装器支持 1.22.0.13（原有完整路径）与 1.22.0.3（有限兼容版）。03 缺失的性能优化、默认关闭的独立候选和验证边界见 [03 功能兼容矩阵](03-FEATURE-MATRIX.md)。03 旧版本缺少后续官方安全修复，优先使用新版。**
+Virt-A-Mate Windows x64 优化套件。**支持 VaM 1.22.0.13，另提供 1.22.0.3 有限兼容路径**，实际游戏文件哈希决定兼容性，不根据安装文件夹名。同一安装器内按版本选择优化与渲染功能；03 的可用范围以兼容矩阵为准。当前为 v0.5.6；各 VR 运行时组合、画质及性能收益仍需跨主机实测。
 
 ## 图形安装器（推荐）
 
-[直接下载 Windows EXE 安装器 v0.5.4](https://github.com/nekokoshark/VaM-Optimization-Suite/releases/download/v0.5.4/VaM-Optimization-Suite-Installer-v0.5.4.exe)（约 165 MB）。可自行选择游戏版本和游戏根目录、VDXR／PSP SteamVR OpenXR／PICO XR／原生 SteamVR OpenVR，以及基础整合、Performance、VRS、OFXR、Native68、BC7；自动处理依赖下载、校验和缓存。安装后在游戏根目录生成对应 BAT。详见 [安装器说明](installer/README.md)及 [v0.4 功能与依赖清单](optimization/FEATURE-DEPENDENCIES.md)。
+[下载 Windows EXE 安装器 v0.5.6](https://github.com/nekokoshark/VaM-Optimization-Suite/releases/download/v0.5.6/VaM-Optimization-Suite-Installer-v0.5.6.exe) / [最新发布页](https://github.com/nekokoshark/VaM-Optimization-Suite/releases/latest)（约 165 MB）。可自行选择游戏版本和游戏根目录、VDXR／PSP SteamVR OpenXR／PICO XR／原生 SteamVR OpenVR，以及基础整合、Performance、VRS、OFXR、Native68、BC7；自动处理依赖下载、校验和缓存。安装后在游戏根目录生成对应 BAT。详见 [安装器说明](installer/README.md)及 [v0.4 功能与依赖清单](optimization/FEATURE-DEPENDENCIES.md)。
 
 默认勾选备份并替换冲突渲染文件；先备份再覆盖并可恢复，用户可主动取消勾选。安装失败时弹出中文原因与处理建议，完整技术信息仍在运行日志。安装进度面板显示实际步骤、耗时与 BC7 候选文件完成数和估计剩余时间；恢复时对正常修改的 Performance 配置额外备份，再还原安装前状态。同一游戏目录可追加兼容的运行路线，生成各自 BAT；如果共享 VRS 模式、文件或已有备份不匹配，会在写入前停止。追加不会重复安装基础优化或重建 BC7。
 
@@ -76,3 +78,9 @@ Virt-A-Mate Windows x64 优化套件。**支持 VaM 1.22.0.13，另提供 1.22.0
 
 ### 安装前环境检查
 选择游戏目录、版本和运行路线，点击“环境检查”。安装前如尚未检查，也会先执行此只读步骤；检查结果以已安装、可安装、不可安装显示，已安装和不可安装的模块置灰。使用通用兼容模式时仅开放通过检查的基础功能。已有事务、冲突文件、缺失接口及不支持的选项会列明原因和处理办法；改变目录、游戏版本或运行路线后需要重新检查。只读检查可能在安装器自己的缓存中准备依赖，不会写入游戏文件、恢复或启游戏。
+
+## 核心文件经过修改时怎么办（v0.5.6）
+
+安装器会列出具体不匹配的 Assembly-CSharp.dll 或 mono.dll。需要完整功能时，请先备份修改并通过官方工具恢复对应版本文件，再检查安装；需要保留已有修改时，可在兼容检查通过后直接使用通用功能兼容模式。不兼容的原生性能模块、GC、VRS、补帧、BC7 与预构建会自动禁用，不强行覆盖核心文件。
+
+已安装 v0.5.5 通用兼容版或基础版时，环境检查可提示追加本版 Keybindings / ZIP64 独立兼容修复；已有完整 13 的用户如需新版 Memory、圆盘和 Performance 修复，请先通过新版安装器恢复原文件，再重新安装。详细变更见 [v0.5.6 发布说明](RELEASE-NOTES-v0.5.6-zh.md)。

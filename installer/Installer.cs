@@ -14,7 +14,7 @@ using System.Windows.Forms;
 
 namespace VaMSuiteInstaller {
  static class Program {
-  public const string Version = "0.5.5";
+  public const string Version = "0.5.6";
   [STAThread] static int Main(string[] args) {
    if(args.Length==2 && args[0]=="--self-test") {
     try { using(var w=Assembly.GetExecutingAssembly().GetManifestResourceStream("VaMSuite.UpdateWorker.exe")){if(w==null||w.Length==0)throw new InvalidDataException("Embedded update worker missing");} using(var p=new Payload()){p.Verify();foreach(string n in new[]{"radial-overview.png","radial-functions-1.png","radial-functions-2.png","radial-hair.png","keyboard.png","bindings.png","performance-loading.png","performance-cpu.png","performance-hair-lighting.png","performance-hair.png","performance-vr.png"})using(var img=p.ReadGuideImage(n)){if(img.Width<1000||img.Height<700)throw new InvalidDataException("Guide size");}File.WriteAllText(args[1],"PAYLOAD_SELF_TEST_PASS "+p.Count+" entries, all embedded hashes verified; GUIDE_IMAGES_PASS 11",Encoding.UTF8);} return 0; }
@@ -180,7 +180,8 @@ namespace VaMSuiteInstaller {
  sealed class Job {
   public string Root,Profile,Vrs,GameVersion=VersionProfile.V13;public bool Optimize,Performance,Fg,Bc7,Replace,Restore,Check,Prebuild=true,Render=true,AddCompatibleRoute,NativeFg;
   public CoreRecovery Recovery;
-  public bool PreserveCore,UiOnly,RenderPlanCheck;
+  public bool PreserveCore,UiOnly,RenderPlanCheck,FixesOnly;
+  public int FixesPending;
   public string UiHeadStatus="unknown";
   public bool UnknownMono {get{if(String.IsNullOrWhiteSpace(Root))return false;string file=Path.Combine(Root,@"Mono\EmbedRuntime\mono.dll");if(!File.Exists(file))return false;string h=Payload.HashFile(file);return !new[]{GameVersion==VersionProfile.V03?"3C4BDFDEE7F942D4F04F02F919E7E57D4D3A1BF966E317CD821742F35B775EDA":"D4B2D136E59822EE6EBCAA6ABDEB65D3ECB0D0A80E05EFA0F0790ED3E795FA24","4829439127752424C4EE6D42C3E379337E125A470DF51492AE2493455A336201"}.Any(x=>String.Equals(x,h,StringComparison.OrdinalIgnoreCase));}}
   static bool ActiveRecord(string path){if(!File.Exists(path))return false;var d=new JavaScriptSerializer().DeserializeObject(File.ReadAllText(path)) as Dictionary<string,object>;object status;return d==null||!d.TryGetValue("status",out status)||!String.Equals(status as string,"restored",StringComparison.Ordinal);}
@@ -207,13 +208,13 @@ namespace VaMSuiteInstaller {
    Root=Path.GetFullPath(Root);if(!File.Exists(Path.Combine(Root,"VaM.exe")) || !Directory.Exists(Path.Combine(Root,"VaM_Data")))throw new InvalidOperationException("Please select the folder containing VaM.exe and VaM_Data.");
    string uiJournal=Path.Combine(Root,@"VaMSuiteUIOnly\state.json");
    bool uiRoute=UiOnly||Restore&&File.Exists(uiJournal);
-   if(!Restore&&!UiOnly&&ActiveRecord(uiJournal))throw new InvalidOperationException("UI-only package already installed. Restore it before selecting full optimization.");
+   if(!Restore&&!UiOnly&&!FixesOnly&&ActiveRecord(uiJournal))throw new InvalidOperationException("UI-only package already installed. Restore it before selecting full optimization.");
    if(UiOnly&&!Restore){
     if(!Optimize||Recovery!=null||PreserveCore)throw new InvalidOperationException("UI-only compatibility requires its separate optimization selection.");
     if(ActiveRecord(Path.Combine(Root,@"VaMSuiteOptimization\state.json")))throw new InvalidOperationException("Existing optimization transaction; restore it before UI-only install.");
     Performance=false;Prebuild=false;Bc7=false;Render=false;Fg=false;NativeFg=false;AddCompatibleRoute=false;
    }
-   version.RequireCertified(Root,Check,Restore,Optimize||Performance,Render,log);
+   version.RequireCertified(Root,Check,Restore,Optimize||Performance||FixesOnly,Render,log);
    if(PreserveCore&&!Restore){if(!Optimize||Recovery!=null)throw new InvalidOperationException("Preserved-core mode requires the optimization package.");Performance=false;Prebuild=false;if(UnknownPreserved03||GameVersion==VersionProfile.V13){Render=false;Fg=false;NativeFg=false;Bc7=false;AddCompatibleRoute=false;log("PRESERVE_CORE: independent memory modules only.");}}
    if(!Restore)version.RequireFeatures(Optimize,Performance,Bc7,Prebuild,Render,Vrs,Fg);
    if(Render&&OpenVR&&Fg)throw new InvalidOperationException("OFXR requires OpenXR");
@@ -227,15 +228,24 @@ namespace VaMSuiteInstaller {
     log("SUITE_STAGE verify");log("Verifying embedded payload SHA-256...");payload.Verify();
     payload.Extract(work,version.PayloadPath("scripts"),VersionProfile.IsDirectPayload,log);
     if(uiRoute)payload.Extract(Path.Combine(work,"ui-only"),"scripts/optimization/ui-only/",x=>true,log);
+    if(Restore||FixesOnly||Optimize)payload.Extract(Path.Combine(work,"common-fixes"),"scripts/optimization/compat-fixes/",x=>true,log);
     if(version.OptimizationCertified&&(Optimize||Restore))payload.Extract(optCache,version.PayloadPath("optimization-cache"),x=>VersionProfile.IsDirectPayload(x)&&(!Restore||x.StartsWith("VaM_Load_Acceleration_")||x.StartsWith("VaM.Performance-")),log);
     if(!Restore&&Render)payload.Extract(renderCache,version.PayloadPath("render-cache"),x=>VersionProfile.IsDirectPayload(x)&&((Vrs=="auto"&&(x.StartsWith("EyeVRS-")||x.StartsWith("openvr_api-")))||(Vrs=="fixed"&&x.StartsWith("VRPerfKit-"))||(Fg&&x=="OFXR-VRS-V068.zip")),log);
    }
    string opt=Path.Combine(work,"optimization","Install-Optimization.ps1"),render=Path.Combine(work,"render","Install-Render.ps1");
+   string fixes=Path.Combine(work,"common-fixes","Install-CommonFixes.ps1");
+   var fixVersion=GameVersion==VersionProfile.V03?"03":"13";
+   Action<string> fixAction=action=>RunPS(fixes,new[]{"-Action",action,"-Version",fixVersion,"-GameRoot",Root},line=>{
+    if(line.StartsWith("COMMON_FIX_PENDING=",StringComparison.Ordinal)){var value=line.Substring("COMMON_FIX_PENDING=".Length).Split(';')[0];int pending;if(Int32.TryParse(value,out pending))FixesPending=pending;}
+    log(line);
+   });
+   if(Restore&&File.Exists(Path.Combine(Root,@"VaMSuiteCompatibilityFixes\state.json"))){log("SUITE_STAGE restore-optimization");fixAction("Restore");}
+   if(FixesOnly&&!Restore){log("SUITE_STAGE optimization");fixAction(Check?"Check":"Install");log("SUITE_STAGE finalize");return;}
    if(uiRoute){
     log("SUITE_STAGE optimization");
     string ui=Path.Combine(work,"ui-only","Install-UiOnly.ps1");
     RunPS(ui,new[]{"-Action",Restore?"Restore":Check?"Check":"Install","-Version",GameVersion==VersionProfile.V03?"03":"13","-GameRoot",Root,"-PackageDir",optCache},line=>{if(line.IndexOf("headAllowed=True",StringComparison.OrdinalIgnoreCase)>=0)UiHeadStatus="true";if(line.IndexOf("headAllowed=False",StringComparison.OrdinalIgnoreCase)>=0)UiHeadStatus="false";log(line);});
-    if(!Restore){log("SUITE_STAGE finalize");log(Check?"UI-only check complete; no game started.":"UI-only install complete: core and Mono preserved, no new rendering route installed.");return;}
+    if(!Restore){if(!Check)fixAction("Install");log("SUITE_STAGE finalize");log(Check?"UI-only check complete; no game started.":"UI-only install complete: core and Mono preserved, no new rendering route installed.");return;}
    }
    string optProf=OpenVR?"PSP-SteamVR":Profile;
    bool preserve13=GameVersion==VersionProfile.V13&&(PreserveCore||Restore&&HasPreserve13Record(Root));
@@ -263,6 +273,7 @@ namespace VaMSuiteInstaller {
     if(PreserveCore)a.Add("-PreserveCore");
     if(preserve13)RunPS(opt,new[]{"-Action",Check?"Check":"Install","-GameRoot",Root,"-PackageDir",optCache},log);else RunPS(opt,a,log);
    }
+   if(Optimize&&!Check)fixAction("Install");
    if(Render){log("SUITE_STAGE render");RunPS(render,b,log);}log("SUITE_STAGE finalize");
    log(Check?"Static check finished. No game started.":Render?"Installation finished. Use the new selected runtime launcher in the game root. No game launched.":"Basic compatibility installation finished. No render launcher installed. No game launched.");
   }
